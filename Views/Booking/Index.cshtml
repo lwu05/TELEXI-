@@ -1,0 +1,832 @@
+@model Telexi.Models.Booking
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    ViewData["Title"] = "Đặt Xe";
+}
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+    :root {
+        --primary-color: #ff9f1c; /* Vibrant orange */
+        --secondary-color: #2ec4b6; /* Teal */
+        --dark-bg: #0f172a;
+        --glass-bg: rgba(255, 255, 255, 0.1);
+        --glass-border: rgba(255, 255, 255, 0.2);
+        --text-light: #f8fafc;
+        --text-dark: #1e293b;
+    }
+
+    body {
+        font-family: 'Inter', sans-serif;
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        color: var(--text-light);
+        min-height: 100vh;
+    }
+
+    /* Hero Banner */
+    .hero-banner-container {
+        width: 100%;
+        margin-bottom: 2rem;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        animation: fadeIn 0.8s ease-out;
+        position: relative;
+    }
+
+    .hero-banner-container img {
+        width: 100%;
+        height: 300px;
+        object-fit: cover;
+    }
+
+    .hero-text-overlay {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: white;
+        font-weight: 800;
+        font-size: 2.5rem;
+        text-align: center;
+        text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+        width: 100%;
+        pointer-events: none;
+    }
+
+    /* Glassmorphism Cards */
+    .glass-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        border-radius: 20px;
+        padding: 2rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Form Styles */
+    h2 {
+        font-weight: 700;
+        margin-bottom: 1.5rem;
+        background: linear-gradient(to right, var(--primary-color), #fcd34d);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .form-group-custom {
+        position: relative;
+        margin-bottom: 1.5rem;
+    }
+
+    .form-group-custom i.icon-left {
+        position: absolute;
+        left: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        z-index: 2;
+    }
+
+    .form-control-custom {
+        width: 100%;
+        padding: 1rem 1rem 1rem 3rem;
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        color: white;
+        transition: all 0.3s ease;
+    }
+    
+    .form-control-custom[type="datetime-local"] {
+        padding-left: 3rem; /* Keep icon space */
+    }
+
+    .form-control-custom:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(255, 159, 28, 0.2);
+        background: rgba(15, 23, 42, 0.8);
+        color: white;
+    }
+    
+    .form-control-custom::placeholder {
+        color: #94a3b8;
+    }
+
+    /* Time Selection Options */
+    .time-options-group {
+        /* Bootstrap gap and flex handle layout */
+    }
+
+    /* Autocomplete dropdown */
+    .autocomplete-items {
+        position: absolute;
+        border: 1px solid var(--glass-border);
+        border-bottom: none;
+        border-top: none;
+        z-index: 99;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: #1e293b;
+        border-radius: 0 0 10px 10px;
+        max-height: 200px;
+        overflow-y: auto;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+
+    .autocomplete-items div {
+        padding: 10px;
+        cursor: pointer;
+        border-bottom: 1px solid var(--glass-border);
+        color: var(--text-light);
+        font-size: 0.9rem;
+    }
+
+    .autocomplete-items div:hover {
+        background-color: var(--primary-color);
+        color: white;
+    }
+
+    /* Vehicle Selection */
+    .vehicle-options {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .vehicle-card {
+        flex: 1;
+        background: rgba(15, 23, 42, 0.6);
+        border: 2px solid transparent;
+        border-radius: 15px;
+        padding: 1rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .vehicle-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(255, 159, 28, 0.5);
+    }
+
+    .vehicle-card.selected {
+        border-color: var(--primary-color);
+        background: rgba(255, 159, 28, 0.1);
+    }
+
+    .vehicle-card img {
+        width: 100%;
+        height: auto;
+        margin-bottom: 0.5rem;
+    }
+
+    /* Price Display */
+    .price-display {
+        background: rgba(46, 196, 182, 0.1);
+        border: 1px solid rgba(46, 196, 182, 0.3);
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        text-align: center;
+        display: none;
+    }
+
+    .price-display.active {
+        display: block;
+        animation: pulse 2s infinite;
+    }
+
+    .price-amount {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--secondary-color);
+        margin: 0.5rem 0;
+    }
+
+    /* Buttons */
+    .btn-submit {
+        width: 100%;
+        padding: 1rem;
+        background: linear-gradient(135deg, var(--primary-color) 0%, #f97316 100%);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.2rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+        margin-bottom: 1rem;
+    }
+
+    .btn-submit:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(255, 159, 28, 0.4);
+        color: white;
+    }
+
+    /* Map and Images */
+    .map-container {
+        border-radius: 20px;
+        overflow: hidden;
+        height: 100%;
+        min-height: 500px;
+        border: 1px solid var(--glass-border);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        margin-bottom: 1.5rem;
+    }
+
+    #map {
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+    }
+
+    /* Floating Contact Widget */
+    .floating-widget {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .floating-btn {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.5rem;
+        text-decoration: none;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: none;
+        outline: none;
+    }
+    
+    .floating-btn:hover {
+        transform: scale(1.1);
+        color: white;
+    }
+
+    .btn-call { background-color: #22c55e; }
+    .btn-zalo { background-color: #0068ff; font-weight: bold; font-size: 1rem; }
+    .btn-messenger { background-color: #0084ff; }
+    .btn-message { background-color: var(--primary-color); }
+
+    /* Animations */
+    @@keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    @@keyframes pulse {
+        0% { box-shadow: 0 0 0 0 rgba(46, 196, 182, 0.4); }
+        70% { box-shadow: 0 0 0 10px rgba(46, 196, 182, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(46, 196, 182, 0); }
+    }
+</style>
+
+<div class="container my-5">
+    <!-- Image 1: Hero Banner -->
+    <div class="row">
+        <div class="col-12">
+            <div class="hero-banner-container">
+                <img src="/images/hero_banner.png" class="img-fluid rounded w-100" alt="Taxi Nhanh">
+                <div class="hero-text-overlay">
+                    TAXI QUẢNG NGÃI<br>
+                    <span style="font-size: 1.5rem; font-weight: 600;">Đưa đón tận nơi</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Booking Form Column -->
+        <div class="col-lg-5">
+            <div class="glass-card">
+                <h2>Đặt Xe Ngay</h2>
+                <form id="taxiBookingForm">
+                    @Html.AntiForgeryToken()
+
+                    <div class="form-group-custom">
+                        <i class="fa-solid fa-user icon-left"></i>
+                        <input type="text" class="form-control-custom" id="CustomerName" placeholder="Họ và tên" required>
+                    </div>
+
+                    <div class="form-group-custom">
+                        <i class="fa-solid fa-phone icon-left"></i>
+                        <input type="tel" class="form-control-custom" id="PhoneNumber" placeholder="Số điện thoại (Bắt buộc)" required>
+                    </div>
+
+                    <div class="form-group-custom position-relative">
+                        <i class="fa-solid fa-location-dot icon-left" style="color: #ef4444;"></i>
+                        <input type="text" class="form-control-custom" id="PickupLocation" placeholder="Nhập điểm đón (VD: Sân bay)" autocomplete="off" required>
+                        <div id="pickupAutocomplete" class="autocomplete-items"></div>
+                    </div>
+
+                    <div class="form-group-custom position-relative">
+                        <i class="fa-solid fa-flag-checkered icon-left" style="color: #22c55e;"></i>
+                        <input type="text" class="form-control-custom" id="DropoffLocation" placeholder="Nhập điểm đến (VD: Khách sạn)" autocomplete="off" required>
+                        <div id="dropoffAutocomplete" class="autocomplete-items"></div>
+                    </div>
+                    
+                    <!-- Time Selection Options -->
+                    <label class="mb-2 d-block fw-bold">Thời gian</label>
+                    <div class="time-options-group w-100 d-flex gap-2 mb-3">
+                        <input type="radio" class="btn-check" name="timeOption" id="timeNow" value="now" checked>
+                        <label class="btn btn-outline-warning flex-fill fw-bold py-2" for="timeNow">Đi ngay</label>
+
+                        <input type="radio" class="btn-check" name="timeOption" id="timeScheduled" value="scheduled">
+                        <label class="btn btn-outline-warning flex-fill fw-bold py-2" for="timeScheduled">Hẹn giờ đón</label>
+                    </div>
+
+                    <div class="form-group-custom" id="scheduledTimeGroup" style="display: none;">
+                        <i class="fa-solid fa-clock icon-left"></i>
+                        <input type="datetime-local" class="form-control-custom" id="PickupTime">
+                    </div>
+
+                    <label class="mb-2 d-block fw-bold">Loại Xe</label>
+                    <div class="vehicle-options">
+                        <div class="vehicle-card selected" data-type="4-seater">
+                            <i class="fa-solid fa-car-side fa-3x mb-2" style="color: var(--text-light);"></i>
+                            <span class="d-block fw-bold small mt-2">Xe 4 Chỗ</span>
+                        </div>
+                        <div class="vehicle-card" data-type="7-seater">
+                            <i class="fa-solid fa-van-shuttle fa-3x mb-2" style="color: var(--text-light);"></i>
+                            <span class="d-block fw-bold small mt-2">Xe 7 Chỗ</span>
+                        </div>
+                        <input type="hidden" id="ServiceType" value="4-seater">
+                    </div>
+
+                    <div class="price-display" id="priceDisplay">
+                        <div class="text-light small">Khoảng cách dự kiến: <span id="distanceKm">0</span> km</div>
+                        <div class="price-amount" id="estimatedPrice">0 VNĐ</div>
+                    </div>
+                    
+                    <div class="alert alert-info text-center mt-3" id="freeTextWarning" style="display: none; background: rgba(14, 165, 233, 0.1); border-color: rgba(14, 165, 233, 0.3); color: #38bdf8;">
+                        Giá cước sẽ được tính theo đồng hồ hoặc thỏa thuận với tài xế.
+                    </div>
+
+                    <button type="submit" class="btn-submit" id="btnSubmit">
+                        <i class="fa-solid fa-taxi"></i> Đặt Xe
+                    </button>
+                </form>
+            </div>
+
+        </div>
+
+        <!-- Map & Trust Column -->
+        <div class="col-lg-7">
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Floating Contact Widget -->
+<div class="floating-widget">
+    <a href="tel:@Configuration["SiteSettings:PhoneNumber"]" class="floating-btn btn-call" title="Gọi điện">
+        <i class="fa-solid fa-phone"></i>
+    </a>
+    <a href="@Configuration["SiteSettings:ZaloLink"]" target="_blank" class="floating-btn btn-zalo" title="Zalo">
+        Zalo
+    </a>
+    <a href="@Configuration["SiteSettings:MessengerLink"]" target="_blank" class="floating-btn btn-messenger" title="Messenger">
+        <i class="fa-brands fa-facebook-messenger"></i>
+    </a>
+    <button type="button" class="floating-btn btn-message" title="Để lại lời nhắn" data-bs-toggle="modal" data-bs-target="#contactModal">
+        <i class="fa-solid fa-comment-dots"></i>
+    </button>
+</div>
+
+<!-- Contact Modal -->
+<div class="modal fade" id="contactModal" tabindex="-1" aria-labelledby="contactModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content text-dark" style="background: var(--dark-bg); color: var(--text-light) !important; border: 1px solid var(--glass-border);">
+      <div class="modal-header border-0">
+        <h5 class="modal-title text-light" id="contactModalLabel">Để lại lời nhắn</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="contactMessageForm">
+            @Html.AntiForgeryToken()
+            <div class="mb-3">
+                <label for="contactName" class="form-label text-light">Họ tên</label>
+                <input type="text" class="form-control" id="contactName" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255, 255, 255, 0.1);">
+            </div>
+            <div class="mb-3">
+                <label for="contactPhone" class="form-label text-light">Số điện thoại</label>
+                <input type="tel" class="form-control" id="contactPhone" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255, 255, 255, 0.1);">
+            </div>
+            <div class="mb-3">
+                <label for="contactText" class="form-label text-light">Lời nhắn</label>
+                <textarea class="form-control" id="contactText" rows="3" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255, 255, 255, 0.1);"></textarea>
+            </div>
+            <div class="d-grid">
+                <button type="submit" class="btn btn-warning fw-bold" id="btnSubmitContact">Gửi tin nhắn</button>
+            </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    const VIETMAP_API_KEY = '@Configuration["SiteSettings:VietmapApiKey"]';
+
+    function escapeHtml(unsafe) {
+        return (unsafe || '').toString()
+             .replace(/&/g, "&amp;")
+             .replace(/</g, "&lt;")
+             .replace(/>/g, "&gt;")
+             .replace(/"/g, "&quot;")
+             .replace(/'/g, "&#039;");
+    }
+
+    function decodePolyline(encoded) {
+        let points = [];
+        let index = 0, len = encoded.length;
+        let lat = 0, lng = 0;
+        while (index < len) {
+            let b, shift = 0, result = 0;
+            do {
+                b = encoded.charCodeAt(index++) - 63;
+                result |= (b & 0x1f) << shift;
+                shift += 5;
+            } while (b >= 0x20);
+            let dlat = ((result & 1) ? ~(result >> 1) : (result >> 1));
+            lat += dlat;
+            shift = 0;
+            result = 0;
+            do {
+                b = encoded.charCodeAt(index++) - 63;
+                result |= (b & 0x1f) << shift;
+                shift += 5;
+            } while (b >= 0x20);
+            let dlng = ((result & 1) ? ~(result >> 1) : (result >> 1));
+            lng += dlng;
+            points.push([lat / 1E5, lng / 1E5]);
+        }
+        return points;
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // --- Time Options Toggle ---
+        const timeOptionRadios = document.querySelectorAll('input[name="timeOption"]');
+        const scheduledTimeGroup = document.getElementById('scheduledTimeGroup');
+        const pickupTimeInput = document.getElementById('PickupTime');
+
+        timeOptionRadios.forEach(radio => {
+            radio.addEventListener('change', function() {
+                if (this.value === 'scheduled') {
+                    scheduledTimeGroup.style.display = 'block';
+                    pickupTimeInput.setAttribute('required', 'required');
+                } else {
+                    scheduledTimeGroup.style.display = 'none';
+                    pickupTimeInput.removeAttribute('required');
+                    pickupTimeInput.value = '';
+                }
+            });
+        });
+
+        // --- Vehicle Selection ---
+        const vehicleCards = document.querySelectorAll('.vehicle-card');
+        const serviceTypeInput = document.getElementById('ServiceType');
+        
+        vehicleCards.forEach(card => {
+            card.addEventListener('click', function() {
+                vehicleCards.forEach(c => c.classList.remove('selected'));
+                this.classList.add('selected');
+                serviceTypeInput.value = this.getAttribute('data-type');
+            });
+        });
+
+        // --- Map Initialization ---
+        // Default Map Center: Quang Ngai (15.1205, 108.7923)
+        const map = L.map('map').setView([15.1205, 108.7923], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        let routeLayer = null;
+        let waypoints = {
+            pickup: null,
+            dropoff: null
+        };
+        let currentDistanceKm = 0;
+        let currentPrice = 0;
+
+        async function updateRoute() {
+            const pickupInputVal = document.getElementById('PickupLocation').value.trim();
+            const dropoffInputVal = document.getElementById('DropoffLocation').value.trim();
+
+            if (waypoints.pickup && waypoints.dropoff) {
+                if (routeLayer) {
+                    map.removeLayer(routeLayer);
+                    routeLayer = null;
+                }
+
+                if (!VIETMAP_API_KEY) {
+                    console.warn("Vietmap API Key is missing. Routing will not work.");
+                    return;
+                }
+
+                const routeUrl = `https://maps.vietmap.vn/api/route?api-version=1.1&apikey=${VIETMAP_API_KEY}&vehicle=car&point=${waypoints.pickup.lat},${waypoints.pickup.lon}&point=${waypoints.dropoff.lat},${waypoints.dropoff.lon}`;
+                
+                try {
+                    const response = await fetch(routeUrl);
+                    const data = await response.json();
+                    
+                    if (data && data.paths && data.paths.length > 0) {
+                        const path = data.paths[0];
+                        currentDistanceKm = (path.distance / 1000).toFixed(2);
+                        currentPrice = Math.round(currentDistanceKm * 20000);
+                        
+                        document.getElementById('distanceKm').innerText = currentDistanceKm;
+                        document.getElementById('estimatedPrice').innerText = new Intl.NumberFormat('vi-VN').format(currentPrice) + ' VNĐ';
+                        document.getElementById('priceDisplay').classList.add('active');
+                        document.getElementById('freeTextWarning').style.display = 'none';
+
+                        // Decode polyline and draw
+                        const points = decodePolyline(path.points);
+                        routeLayer = L.polyline(points, {color: '#ff9f1c', opacity: 0.8, weight: 6}).addTo(map);
+                        map.fitBounds(routeLayer.getBounds());
+                    }
+                } catch (error) {
+                    console.error('Lỗi khi tải tuyến đường:', error);
+                }
+            } else {
+                if (routeLayer) {
+                    map.removeLayer(routeLayer);
+                    routeLayer = null;
+                }
+                currentDistanceKm = 0;
+                currentPrice = 0;
+                document.getElementById('priceDisplay').classList.remove('active');
+                
+                if (pickupInputVal && dropoffInputVal && (!waypoints.pickup || !waypoints.dropoff)) {
+                    document.getElementById('freeTextWarning').style.display = 'block';
+                } else {
+                    document.getElementById('freeTextWarning').style.display = 'none';
+                }
+            }
+        }
+
+        // --- Autocomplete (Address Suggestion) with Debounce ---
+        function debounce(func, delay) {
+            let timeoutId;
+            return function (...args) {
+                clearTimeout(timeoutId);
+                timeoutId = setTimeout(() => {
+                    func.apply(this, args);
+                }, delay);
+            };
+        }
+
+        const fetchAddresses = debounce(async (query, containerId, pointType) => {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            if (!query) return;
+
+            if (!VIETMAP_API_KEY) {
+                console.warn("Vietmap API Key is missing. Autocomplete will not work.");
+                return;
+            }
+
+            const url = `https://maps.vietmap.vn/api/autocomplete/v3?apikey=${VIETMAP_API_KEY}&text=${encodeURIComponent(query)}`;
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                // Vietmap typically returns data inside a 'data' array or directly as array
+                const results = Array.isArray(data) ? data : (data.data || []);
+
+                results.slice(0, 5).forEach(item => {
+                    const div = document.createElement('div');
+                    const displayName = item.display || item.name || item.address || "Địa điểm không rõ";
+                    div.innerHTML = displayName;
+                    div.addEventListener('click', async function() {
+                        document.getElementById(pointType === 'pickup' ? 'PickupLocation' : 'DropoffLocation').value = displayName;
+                        container.innerHTML = '';
+                        
+                        if (item.lat && item.lng) {
+                            waypoints[pointType] = { lat: item.lat, lon: item.lng };
+                            updateRoute();
+                        } else if (item.ref_id) {
+                            const placeUrl = `https://maps.vietmap.vn/api/place/v3?apikey=${VIETMAP_API_KEY}&refid=${item.ref_id}`;
+                            try {
+                                const placeRes = await fetch(placeUrl);
+                                const placeData = await placeRes.json();
+                                if (placeData && placeData.lat && placeData.lng) {
+                                    waypoints[pointType] = { lat: placeData.lat, lon: placeData.lng };
+                                    updateRoute();
+                                }
+                            } catch (err) { console.error('Error fetching place details', err); }
+                        }
+                    });
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                console.error('Lỗi khi tải địa chỉ:', error);
+            }
+        }, 500);
+
+        const pickupInput = document.getElementById('PickupLocation');
+        const dropoffInput = document.getElementById('DropoffLocation');
+
+        pickupInput.addEventListener('input', function() {
+            waypoints.pickup = null;
+            updateRoute();
+            fetchAddresses(this.value, 'pickupAutocomplete', 'pickup');
+        });
+
+        dropoffInput.addEventListener('input', function() {
+            waypoints.dropoff = null;
+            updateRoute();
+            fetchAddresses(this.value, 'dropoffAutocomplete', 'dropoff');
+        });
+
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', function (e) {
+            if (e.target !== pickupInput) {
+                document.getElementById('pickupAutocomplete').innerHTML = '';
+            }
+            if (e.target !== dropoffInput) {
+                document.getElementById('dropoffAutocomplete').innerHTML = '';
+            }
+        });
+
+        // --- Form Submission ---
+        document.getElementById('taxiBookingForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            // Strict validation removed to allow free-text input.
+
+            const isScheduled = document.querySelector('input[name="timeOption"]:checked').value === 'scheduled';
+            const pickupTimeVal = document.getElementById('PickupTime').value;
+
+            if (isScheduled && !pickupTimeVal) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Thiếu Thời Gian',
+                    text: 'Vui lòng chọn thời gian đón.',
+                    background: '#1e293b',
+                    color: '#fff'
+                });
+                return;
+            }
+
+            const btnSubmit = document.getElementById('btnSubmit');
+            btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
+            btnSubmit.disabled = true;
+
+            const payload = {
+                CustomerName: document.getElementById('CustomerName').value,
+                PhoneNumber: document.getElementById('PhoneNumber').value,
+                PickupLocation: document.getElementById('PickupLocation').value,
+                DropoffLocation: document.getElementById('DropoffLocation').value,
+                DistanceKm: parseFloat(currentDistanceKm),
+                EstimatedPrice: currentPrice,
+                ServiceType: document.getElementById('ServiceType').value,
+                IsScheduled: isScheduled,
+                PickupTime: isScheduled ? pickupTimeVal : null
+            };
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            fetch('/Booking/Create', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(response => response.json())
+            .then(data => {
+                btnSubmit.innerHTML = '<i class="fa-solid fa-taxi"></i> Đặt Xe';
+                btnSubmit.disabled = false;
+
+                if(data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Đặt Xe Thành Công!',
+                        html: `Mã chuyến đi của bạn là <b>#${data.bookingCode}</b>.<br>Chúng tôi sẽ liên hệ qua số <b>${escapeHtml(data.phoneNumber)}</b> trong giây lát.`,
+                        background: '#1e293b',
+                        color: '#fff',
+                        confirmButtonColor: '#ff9f1c'
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Lỗi...',
+                        text: data.message || 'Đã có lỗi xảy ra!',
+                        background: '#1e293b',
+                        color: '#fff'
+                    });
+                }
+            })
+            .catch(error => {
+                btnSubmit.innerHTML = '<i class="fa-solid fa-taxi"></i> Đặt Xe';
+                btnSubmit.disabled = false;
+                console.error('Error:', error);
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Lỗi...',
+                    text: 'Đã có lỗi xảy ra khi đặt xe.',
+                    background: '#1e293b',
+                    color: '#fff'
+                });
+            });
+        });
+
+        // --- Contact Form Submission ---
+        document.getElementById('contactMessageForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const btnSubmitContact = document.getElementById('btnSubmitContact');
+            btnSubmitContact.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
+            btnSubmitContact.disabled = true;
+
+            const payload = {
+                Name: document.getElementById('contactName').value,
+                Phone: document.getElementById('contactPhone').value,
+                Message: document.getElementById('contactText').value
+            };
+
+            const token = document.querySelector('#contactMessageForm input[name="__RequestVerificationToken"]').value;
+
+            fetch('/Booking/SendMessage', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(response => response.json())
+            .then(data => {
+                btnSubmitContact.innerHTML = 'Gửi tin nhắn';
+                btnSubmitContact.disabled = false;
+
+                if(data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Thành công!',
+                        text: 'Đã gửi tin nhắn thành công!',
+                        background: '#1e293b',
+                        color: '#fff',
+                        confirmButtonColor: '#ff9f1c'
+                    });
+                    
+                    document.getElementById('contactMessageForm').reset();
+                    const contactModal = bootstrap.Modal.getInstance(document.getElementById('contactModal'));
+                    contactModal.hide();
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Lỗi...',
+                        text: data.message || 'Đã có lỗi xảy ra!',
+                        background: '#1e293b',
+                        color: '#fff'
+                    });
+                }
+            })
+            .catch(error => {
+                btnSubmitContact.innerHTML = 'Gửi tin nhắn';
+                btnSubmitContact.disabled = false;
+                console.error('Error:', error);
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Lỗi...',
+                    text: 'Đã có lỗi xảy ra khi gửi tin nhắn.',
+                    background: '#1e293b',
+                    color: '#fff'
+                });
+            });
+        });
+    });
+</script>
