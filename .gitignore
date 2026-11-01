@@ -1,0 +1,41 @@
+# Generated build and test output
+bin/
+obj/
+artifacts/
+TestResults/
+__pycache__/
+*.py[cod]
+
+# Private data and credentials (also outside the default data directory)
+App_Data/
+antiforgery-keys/
+*.enc
+*.pfx
+*.p12
+*.pem
+*.key
+secrets.json
+.env
+.env.*
+!*.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Machine-specific editor and operating-system files
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+.DS_Store
+Thumbs.db
+
+# Retired template assets kept locally by OneDrive, excluded from the repository
+/wwwroot/lib/
+/wwwroot/images/hero_banner.png
+/wwwroot/images/promo_discount.png
+/wwwroot/images/trust_driver.png

@@ -7,4 +7,16 @@
     <UserSecretsId>2085b9ce-313b-49a7-a134-511008561980</UserSecretsId>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Content Update="pricing.config.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="tests/**/*.cs" />
+    <Content Remove="tests/**" />
+    <None Remove="tests/**" />
+    <Content Remove="artifacts/**" />
+    <None Remove="artifacts/**" />
+    <Content Remove="wwwroot/lib/**;wwwroot/images/hero_banner.png;wwwroot/images/promo_discount.png;wwwroot/images/trust_driver.png" />
+    <Content Remove="App_Data/**;**/*.enc;**/*.pfx;**/*.p12;.env;.env.*" />
+    <None Remove="App_Data/**;**/*.enc;**/*.pfx;**/*.p12;.env;.env.*" />
+  </ItemGroup>
+
 </Project>

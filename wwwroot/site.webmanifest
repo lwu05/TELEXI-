@@ -1,0 +1,13 @@
+{
+  "name": "Telexi – Đặt xe dễ dàng qua Telegram",
+  "short_name": "Telexi",
+  "lang": "vi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f8f7",
+  "theme_color": "#0b7a55",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

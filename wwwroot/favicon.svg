@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Telexi">
+  <rect width="64" height="64" rx="13" fill="#fff"/>
+  <path d="M5 53c11-4 20-10 27-18" fill="none" stroke="#37b995" stroke-width="5" stroke-linecap="round"/>
+  <path d="M11 57c14-3 23-7 31-14" fill="none" stroke="#0b8a63" stroke-width="4" stroke-linecap="round"/>
+  <path d="M39 4C27 4 18 13 18 25c0 13 13 26 18 31 2 2 4 2 6 0 6-6 18-19 18-31C60 13 51 4 39 4Z" fill="#0b8a63"/>
+  <circle cx="39" cy="25" r="8" fill="#fff"/>
+</svg>

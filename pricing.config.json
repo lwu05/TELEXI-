@@ -1,0 +1,35 @@
+{
+  "Pricing": {
+    "Notice": "Bảng giá đang được cập nhật. Tài xế sẽ liên hệ và thống nhất giá với bạn trước chuyến đi.",
+    "EstimateMarginPercent": null,
+    "Vehicles": {
+      "4-seater": {
+        "Label": "Xe 4 chỗ",
+        "OpeningKm": null,
+        "OpeningFare": null,
+        "MinimumFare": null,
+        "Tiers": [],
+        "NightStart": null,
+        "NightEnd": null,
+        "NightFee": null,
+        "RoundTripPercent": null,
+        "AirportFee": null,
+        "StationFee": null
+      },
+      "7-seater": {
+        "Label": "Xe 7 chỗ",
+        "OpeningKm": null,
+        "OpeningFare": null,
+        "MinimumFare": null,
+        "Tiers": [],
+        "NightStart": null,
+        "NightEnd": null,
+        "NightFee": null,
+        "RoundTripPercent": null,
+        "AirportFee": null,
+        "StationFee": null
+      }
+    },
+    "FixedRoutes": []
+  }
+}

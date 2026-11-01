@@ -1,0 +1,46 @@
+@{
+    Layout = null;
+    var configured = ViewData["Configured"] is true;
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Đăng nhập quản trị | Telexi</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#0b7a55">
+    <link rel="stylesheet" href="/css/fonts.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/site.css" asp-append-version="true">
+</head>
+<body class="admin-body">
+    <main class="admin-login admin-card">
+        <a class="brand" href="/"><img class="brand-icon" src="/images/telexi-mark.svg" width="48" height="48" alt=""><span class="brand-lockup"><strong>TELE<span>XI</span></strong></span></a>
+        <h1>Quản trị tài xế</h1>
+        <p>Đăng nhập để thêm tài xế và quản lý nơi nhận đơn qua Telegram.</p>
+        @if (!configured)
+        {
+            <p class="admin-alert">Chưa cấu hình mật khẩu quản trị. Hãy làm theo mục “Trang quản trị” trong README trên máy chủ.</p>
+        }
+        else
+        {
+            @if (ViewData["Error"] is not null)
+            {
+                <p class="admin-alert" role="alert">@ViewData["Error"]</p>
+            }
+            <form action="/admin/login" method="post">
+                @Html.AntiForgeryToken()
+                <div class="field"><label for="admin-password">Mật khẩu</label><input id="admin-password" name="Password" type="password" autocomplete="current-password" minlength="8" maxlength="256" required></div>
+                <button class="button button-primary submit-button" type="submit">Đăng nhập</button>
+            </form>
+        }
+    </main>
+    <footer class="admin-footer">Copyright by ThanhLuu</footer>
+</body>
+</html>

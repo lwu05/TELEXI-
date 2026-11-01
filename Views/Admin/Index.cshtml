@@ -1,0 +1,106 @@
+@model Telexi.Models.AdminDashboardModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Quản trị tài xế | Telexi</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#0b7a55">
+    <link rel="stylesheet" href="/css/fonts.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/site.css" asp-append-version="true">
+</head>
+<body class="admin-body">
+    <header class="site-header"><div class="shell header-inner"><a class="brand" href="/"><img class="brand-icon" src="/images/telexi-mark.svg" width="48" height="48" alt=""><span class="brand-lockup"><strong>TELE<span>XI</span></strong></span></a><form action="/admin/logout" method="post">@Html.AntiForgeryToken()<button class="admin-link" type="submit">Đăng xuất</button></form></div></header>
+    <main class="shell admin-main">
+        <div class="admin-heading"><div><span class="eyebrow">QUẢN TRỊ NỘI BỘ</span><h1>Điều phối tài xế</h1><p>Kiểm tra người đang nhận đơn, cập nhật thông tin xe và gửi thử thông báo.</p><a class="admin-link admin-history-link" href="/admin/bookings">Xem lịch sử đơn hàng</a></div><strong>@Model.Drivers.Count(driver => driver.Active) / @Model.Drivers.Count tài xế đang bật</strong></div>
+        @if (Model.Notice is not null) { <p class="admin-alert" role="status">@Model.Notice</p> }
+        <div class="admin-grid">
+            <section class="admin-card" aria-labelledby="drivers-title">
+                <h2 id="drivers-title">Danh sách tài xế</h2>
+                <p class="admin-card-intro">Cuốc 4 chỗ ưu tiên xe đăng ký 4 chỗ trong 30 giây, sau đó mở cho xe 7 chỗ. Cuốc 7 chỗ chỉ gửi cho xe 7 chỗ. Chủ xe nhận thông báo ngay.</p>
+                @if (Model.Drivers.Count == 0) { <p>Chưa có tài xế. Thêm người đầu tiên ở phần bên cạnh.</p> }
+                <div class="driver-list">
+                    @foreach (var driver in Model.Drivers)
+                    {
+                        var tail = driver.ChatId.Length > 4 ? driver.ChatId[^4..] : driver.ChatId;
+                        <div class="driver-row">
+                            <div class="driver-info">
+                                <strong>@driver.Name</strong>
+                                <small>Telegram ••••@tail · @(driver.PhoneNumber ?? "Chưa có số điện thoại")</small>
+                                <small>@(driver.SeatCount.HasValue ? $"{driver.SeatCount} chỗ" : "Chưa có số chỗ") · @(driver.VehicleType ?? "Chưa có loại xe") · @(driver.LicensePlate ?? "Chưa có biển số")</small>
+                                @if (driver.SeatCount is not (4 or 7)) { <small class="admin-dispatch-alert">Cần chọn nhóm xe 4 hoặc 7 chỗ để nhận cuốc.</small> }
+                                <span class="driver-status @(driver.Active && driver.Available && Model.BusyDriverIds?.Contains(driver.Id) != true ? "active" : "")">@(!driver.Active ? "Quản trị tạm dừng" : !driver.Available ? "Tài xế đang bận" : Model.BusyDriverIds?.Contains(driver.Id) == true ? "Đang có cuốc" : "Sẵn sàng nhận cuốc")</span>
+                            </div>
+                            <div class="driver-actions">
+                                <form action="/admin/test" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@driver.Id"><button type="submit">Gửi thử Telegram</button></form>
+                                <form action="/admin/toggle" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@driver.Id"><input type="hidden" name="active" value="@(driver.Active ? "false" : "true")"><button type="submit">@(driver.Active ? "Tạm dừng nhận đơn" : "Bật nhận đơn")</button></form>
+                            </div>
+                        </div>
+                        <details class="driver-edit">
+                            <summary>Sửa thông tin tài xế và xe</summary>
+                            <form action="/admin/update" method="post" class="admin-fields">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@driver.Id">
+                                <div class="field"><label for="name-@driver.Id">Tên tài xế</label><input id="name-@driver.Id" name="Name" value="@driver.Name" minlength="2" maxlength="80" required></div>
+                                <div class="field"><label for="phone-@driver.Id">Số điện thoại</label><input id="phone-@driver.Id" name="PhoneNumber" type="tel" value="@driver.PhoneNumber" maxlength="24" autocomplete="tel" required></div>
+                                <div class="field"><label for="seats-@driver.Id">Nhóm xe nhận cuốc</label><select id="seats-@driver.Id" name="SeatCount" required><option value="" selected="@(driver.SeatCount is not (4 or 7))">Chọn nhóm xe</option><option value="4" selected="@(driver.SeatCount == 4)">Xe 4 chỗ</option><option value="7" selected="@(driver.SeatCount == 7)">Xe 7 chỗ</option></select></div>
+                                <div class="field"><label for="vehicle-@driver.Id">Loại xe</label><input id="vehicle-@driver.Id" name="VehicleType" value="@driver.VehicleType" maxlength="50" placeholder="Ví dụ: Toyota Vios" required></div>
+                                <div class="field"><label for="plate-@driver.Id">Biển số</label><input id="plate-@driver.Id" name="LicensePlate" value="@driver.LicensePlate" minlength="5" maxlength="20" placeholder="Ví dụ: 76A-123.45" required></div>
+                                <button class="admin-link" type="submit">Lưu thông tin</button>
+                            </form>
+                        </details>
+                    }
+                </div>
+            </section>
+            <section class="admin-card" aria-labelledby="add-title">
+                <h2 id="add-title">Thêm tài xế</h2>
+                <p>Bảo tài xế mở bot Telegram của Telexi và gửi <strong>/start</strong>, sau đó bấm “Tìm chat gần đây”. Bạn cũng có thể nhập chat ID bằng tay.</p>
+                <form action="/admin/chats" method="post" class="admin-find">@Html.AntiForgeryToken()<button type="submit">Tìm chat gần đây</button></form>
+                @if (Model.RecentChats is { Count: > 0 })
+                {
+                    <div class="recent-chats">
+                    @foreach (var chat in Model.RecentChats)
+                    {
+                        <details class="recent-chat">
+                            <summary>@chat.Display · Telegram ••••@(chat.ChatId.Length > 4 ? chat.ChatId[^4..] : chat.ChatId)</summary>
+                            <form action="/admin/add" method="post" class="admin-fields">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="ChatId" value="@chat.ChatId">
+                                <div class="field"><label>Tên tài xế<input name="Name" value="@chat.Display" minlength="2" maxlength="80" required></label></div>
+                                <div class="field"><label>Số điện thoại<input name="PhoneNumber" type="tel" maxlength="24" autocomplete="off" required></label></div>
+                                <div class="field"><label>Nhóm xe nhận cuốc<select name="SeatCount" required><option value="">Chọn nhóm xe</option><option value="4">Xe 4 chỗ</option><option value="7">Xe 7 chỗ</option></select></label></div>
+                                <div class="field"><label>Loại xe<input name="VehicleType" maxlength="50" placeholder="Ví dụ: Toyota Vios" required></label></div>
+                                <div class="field"><label>Biển số<input name="LicensePlate" minlength="5" maxlength="20" placeholder="Ví dụ: 76A-123.45" required></label></div>
+                                <button class="admin-link" type="submit">Thêm tài xế này</button>
+                            </form>
+                        </details>
+                    }
+                    </div>
+                }
+                <form action="/admin/add" method="post" class="admin-add">
+                    @Html.AntiForgeryToken()
+                    <div class="field"><label for="driver-name">Tên tài xế</label><input id="driver-name" name="Name" minlength="2" maxlength="80" autocomplete="off" required></div>
+                    <div class="field"><label for="driver-chat">Telegram chat ID</label><input id="driver-chat" name="ChatId" inputmode="numeric" pattern="-?[0-9]{5,20}" autocomplete="off" required></div>
+                    <div class="field"><label for="driver-phone">Số điện thoại</label><input id="driver-phone" name="PhoneNumber" type="tel" maxlength="24" autocomplete="off" required></div>
+                    <div class="field"><label for="driver-seats">Nhóm xe nhận cuốc</label><select id="driver-seats" name="SeatCount" required><option value="">Chọn nhóm xe</option><option value="4">Xe 4 chỗ</option><option value="7">Xe 7 chỗ</option></select></div>
+                    <div class="field"><label for="driver-vehicle">Loại xe</label><input id="driver-vehicle" name="VehicleType" maxlength="50" placeholder="Ví dụ: Toyota Vios" required></div>
+                    <div class="field"><label for="driver-plate">Biển số</label><input id="driver-plate" name="LicensePlate" minlength="5" maxlength="20" placeholder="Ví dụ: 76A-123.45" required></div>
+                    <button class="button button-primary" type="submit">Thêm tài xế</button>
+                </form>
+                <p class="admin-help">Bấm “Gửi thử” sau khi thêm. Bot chỉ gửi được cho tài xế đã bắt đầu trò chuyện với bot. Thông tin tài xế và xe được mã hóa trên máy chủ.</p>
+            </section>
+        </div>
+    </main>
+    <footer class="admin-footer">Copyright by ThanhLuu</footer>
+</body>
+</html>

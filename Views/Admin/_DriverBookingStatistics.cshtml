@@ -1,0 +1,17 @@
+@model IReadOnlyList<Telexi.Services.DriverActivityStat>
+<details class="admin-driver-statistics">
+    <summary>Thống kê theo tài xế <span>@Model.Count tài xế có lịch sử</span></summary>
+    <p>Đếm trên toàn bộ lịch sử, gồm các lần nhận và trả cuốc. Hoàn tất là trạng thái tài xế tự báo; không suy diễn đơn cũ thành chuyến đã xong.</p>
+    @if (Model.Count == 0) { <p>Chưa có dữ liệu nhận hoặc giới thiệu cuốc.</p> }
+    else
+    {
+        <div class="admin-driver-statistics-wrap" tabindex="0" role="region" aria-label="Thống kê nhận cuốc theo tài xế">
+            <table><thead><tr><th scope="col">Tài xế</th><th scope="col">Lần nhận</th><th scope="col">Trả cuốc</th><th scope="col">Hoàn tất</th><th scope="col">Giới thiệu</th><th scope="col">Được nhận qua giới thiệu</th></tr></thead><tbody>
+            @foreach (var driver in Model)
+            {
+                <tr><th scope="row">@driver.Name</th><td>@driver.Accepted</td><td>@driver.Released</td><td>@driver.Completed</td><td>@driver.Introduced</td><td>@driver.Converted</td></tr>
+            }
+            </tbody></table>
+        </div>
+    }
+</details>

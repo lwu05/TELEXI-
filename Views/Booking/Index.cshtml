@@ -1,832 +1,226 @@
-@model Telexi.Models.Booking
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject Microsoft.Extensions.Options.IOptionsMonitor<Telexi.Services.PricingConfig> PricingOptions
 @{
-    ViewData["Title"] = "Đặt Xe";
+    Layout = null;
+    var phone = Configuration["SiteSettings:PhoneNumber"] ?? "0799332390";
+    var pricing = PricingOptions.CurrentValue;
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string Fare(decimal? amount) => amount.HasValue ? amount.Value.ToString("N0", vi) + "đ" : "Đang cập nhật";
 }
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Đặt xe 4 chỗ, 7 chỗ tại Quảng Ngãi. Tài xế nhận yêu cầu qua Telegram và liên hệ xác nhận chuyến cùng giá.">
+    <title>Telexi – Đặt xe dễ dàng qua Telegram</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Telexi – Đặt xe dễ dàng qua Telegram">
+    <meta property="og:description" content="Đặt xe tại Quảng Ngãi. Tài xế nhận yêu cầu qua Telegram và liên hệ xác nhận chuyến cùng giá trước khi đi.">
+    <meta property="og:image" content="@(Context.Request.Scheme)://@(Context.Request.Host)/images/telexi-banner.jpg">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#0b7a55">
+    <link rel="stylesheet" href="/css/fonts.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/site.css" asp-append-version="true">
+    <script src="/js/booking-time.js" asp-append-version="true" defer></script>
+    <script src="/js/map.js" asp-append-version="true" defer></script>
+    <script src="/js/site.js" asp-append-version="true" defer></script>
+</head>
+<body class="booking-page">
+    <header class="site-header">
+        <div class="shell header-inner">
+            <a class="brand" href="/" aria-label="Telexi, trang chủ"><img class="brand-icon" src="/images/telexi-mark.svg" width="48" height="48" alt=""><span class="brand-lockup"><strong>TELE<span>XI</span></strong></span></a>
+            <nav aria-label="Điều hướng chính">
+                <a class="active" aria-current="page" href="#dat-xe">Đặt xe</a>
+                <a href="#bang-gia">Bảng giá</a>
+                <a href="#quy-trinh">Quy trình</a>
+                <a href="#gioi-thieu">Giới thiệu</a>
+                <a href="#lien-he">Liên hệ</a>
+            </nav>
+            <a class="header-phone" href="tel:@phone"><span aria-hidden="true">☎</span> Gọi @phone</a>
+        </div>
+    </header>
 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-<style>
-    :root {
-        --primary-color: #ff9f1c; /* Vibrant orange */
-        --secondary-color: #2ec4b6; /* Teal */
-        --dark-bg: #0f172a;
-        --glass-bg: rgba(255, 255, 255, 0.1);
-        --glass-border: rgba(255, 255, 255, 0.2);
-        --text-light: #f8fafc;
-        --text-dark: #1e293b;
-    }
-
-    body {
-        font-family: 'Inter', sans-serif;
-        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-        color: var(--text-light);
-        min-height: 100vh;
-    }
-
-    /* Hero Banner */
-    .hero-banner-container {
-        width: 100%;
-        margin-bottom: 2rem;
-        border-radius: 20px;
-        overflow: hidden;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-        animation: fadeIn 0.8s ease-out;
-        position: relative;
-    }
-
-    .hero-banner-container img {
-        width: 100%;
-        height: 300px;
-        object-fit: cover;
-    }
-
-    .hero-text-overlay {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        color: white;
-        font-weight: 800;
-        font-size: 2.5rem;
-        text-align: center;
-        text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
-        width: 100%;
-        pointer-events: none;
-    }
-
-    /* Glassmorphism Cards */
-    .glass-card {
-        background: var(--glass-bg);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border: 1px solid var(--glass-border);
-        border-radius: 20px;
-        padding: 2rem;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-    }
-
-    /* Form Styles */
-    h2 {
-        font-weight: 700;
-        margin-bottom: 1.5rem;
-        background: linear-gradient(to right, var(--primary-color), #fcd34d);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    .form-group-custom {
-        position: relative;
-        margin-bottom: 1.5rem;
-    }
-
-    .form-group-custom i.icon-left {
-        position: absolute;
-        left: 1rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #94a3b8;
-        z-index: 2;
-    }
-
-    .form-control-custom {
-        width: 100%;
-        padding: 1rem 1rem 1rem 3rem;
-        background: rgba(15, 23, 42, 0.6);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 10px;
-        color: white;
-        transition: all 0.3s ease;
-    }
-    
-    .form-control-custom[type="datetime-local"] {
-        padding-left: 3rem; /* Keep icon space */
-    }
-
-    .form-control-custom:focus {
-        outline: none;
-        border-color: var(--primary-color);
-        box-shadow: 0 0 0 2px rgba(255, 159, 28, 0.2);
-        background: rgba(15, 23, 42, 0.8);
-        color: white;
-    }
-    
-    .form-control-custom::placeholder {
-        color: #94a3b8;
-    }
-
-    /* Time Selection Options */
-    .time-options-group {
-        /* Bootstrap gap and flex handle layout */
-    }
-
-    /* Autocomplete dropdown */
-    .autocomplete-items {
-        position: absolute;
-        border: 1px solid var(--glass-border);
-        border-bottom: none;
-        border-top: none;
-        z-index: 99;
-        top: 100%;
-        left: 0;
-        right: 0;
-        background: #1e293b;
-        border-radius: 0 0 10px 10px;
-        max-height: 200px;
-        overflow-y: auto;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-    }
-
-    .autocomplete-items div {
-        padding: 10px;
-        cursor: pointer;
-        border-bottom: 1px solid var(--glass-border);
-        color: var(--text-light);
-        font-size: 0.9rem;
-    }
-
-    .autocomplete-items div:hover {
-        background-color: var(--primary-color);
-        color: white;
-    }
-
-    /* Vehicle Selection */
-    .vehicle-options {
-        display: flex;
-        gap: 1rem;
-        margin-bottom: 1.5rem;
-    }
-
-    .vehicle-card {
-        flex: 1;
-        background: rgba(15, 23, 42, 0.6);
-        border: 2px solid transparent;
-        border-radius: 15px;
-        padding: 1rem;
-        text-align: center;
-        cursor: pointer;
-        transition: all 0.3s ease;
-    }
-
-    .vehicle-card:hover {
-        transform: translateY(-3px);
-        border-color: rgba(255, 159, 28, 0.5);
-    }
-
-    .vehicle-card.selected {
-        border-color: var(--primary-color);
-        background: rgba(255, 159, 28, 0.1);
-    }
-
-    .vehicle-card img {
-        width: 100%;
-        height: auto;
-        margin-bottom: 0.5rem;
-    }
-
-    /* Price Display */
-    .price-display {
-        background: rgba(46, 196, 182, 0.1);
-        border: 1px solid rgba(46, 196, 182, 0.3);
-        border-radius: 10px;
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-        text-align: center;
-        display: none;
-    }
-
-    .price-display.active {
-        display: block;
-        animation: pulse 2s infinite;
-    }
-
-    .price-amount {
-        font-size: 2rem;
-        font-weight: 700;
-        color: var(--secondary-color);
-        margin: 0.5rem 0;
-    }
-
-    /* Buttons */
-    .btn-submit {
-        width: 100%;
-        padding: 1rem;
-        background: linear-gradient(135deg, var(--primary-color) 0%, #f97316 100%);
-        color: white;
-        border: none;
-        border-radius: 10px;
-        font-size: 1.2rem;
-        font-weight: 700;
-        cursor: pointer;
-        transition: transform 0.2s, box-shadow 0.2s;
-        margin-bottom: 1rem;
-    }
-
-    .btn-submit:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 15px rgba(255, 159, 28, 0.4);
-        color: white;
-    }
-
-    /* Map and Images */
-    .map-container {
-        border-radius: 20px;
-        overflow: hidden;
-        height: 100%;
-        min-height: 500px;
-        border: 1px solid var(--glass-border);
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-        margin-bottom: 1.5rem;
-    }
-
-    #map {
-        width: 100%;
-        height: 100%;
-        z-index: 1;
-    }
-
-    /* Floating Contact Widget */
-    .floating-widget {
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        z-index: 9999;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-    }
-    
-    .floating-btn {
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-size: 1.5rem;
-        text-decoration: none;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-        transition: transform 0.2s, box-shadow 0.2s;
-        border: none;
-        outline: none;
-    }
-    
-    .floating-btn:hover {
-        transform: scale(1.1);
-        color: white;
-    }
-
-    .btn-call { background-color: #22c55e; }
-    .btn-zalo { background-color: #0068ff; font-weight: bold; font-size: 1rem; }
-    .btn-messenger { background-color: #0084ff; }
-    .btn-message { background-color: var(--primary-color); }
-
-    /* Animations */
-    @@keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-    }
-    @@keyframes pulse {
-        0% { box-shadow: 0 0 0 0 rgba(46, 196, 182, 0.4); }
-        70% { box-shadow: 0 0 0 10px rgba(46, 196, 182, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(46, 196, 182, 0); }
-    }
-</style>
-
-<div class="container my-5">
-    <!-- Image 1: Hero Banner -->
-    <div class="row">
-        <div class="col-12">
-            <div class="hero-banner-container">
-                <img src="/images/hero_banner.png" class="img-fluid rounded w-100" alt="Taxi Nhanh">
-                <div class="hero-text-overlay">
-                    TAXI QUẢNG NGÃI<br>
-                    <span style="font-size: 1.5rem; font-weight: 600;">Đưa đón tận nơi</span>
+    <main>
+        <section class="hero" id="gioi-thieu" aria-labelledby="hero-title">
+            <div class="shell hero-intro">
+                <div class="hero-copy">
+                    <span class="eyebrow">DỊCH VỤ XE TẠI QUẢNG NGÃI</span>
+                    <h1 id="hero-title">Đặt xe dễ dàng qua <em>Telegram</em></h1>
+                    <p>Bạn đặt xe trên website, tài xế nhận yêu cầu qua Telegram và liên hệ trực tiếp để xác nhận chuyến, chốt giá và đón bạn.</p>
+                </div>
+                <div class="hero-benefits" aria-label="Lợi ích khi đặt xe">
+                    <div><span class="benefit-icon"><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#bolt"/></svg></span><p><strong>Nhanh chóng</strong><small>Tài xế nhận đơn qua Telegram</small></p></div>
+                    <div><span class="benefit-icon"><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#shield"/></svg></span><p><strong>An toàn</strong><small>Thông tin rõ ràng, xác nhận trước chuyến</small></p></div>
+                    <div><span class="benefit-icon"><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#wallet"/></svg></span><p><strong>Giá minh bạch</strong><small>Giá cuối cùng được chốt với tài xế</small></p></div>
                 </div>
             </div>
-        </div>
-    </div>
+            <a class="shell hero-banner" href="#dat-xe" aria-label="Chuyển đến form đặt xe"><img src="/images/telexi-banner.jpg" width="2172" height="724" alt="Banner Telexi với xe taxi, điện thoại Telegram và cầu Rồng Đà Nẵng" fetchpriority="high"></a>
+        </section>
 
-    <div class="row g-4">
-        <!-- Booking Form Column -->
-        <div class="col-lg-5">
-            <div class="glass-card">
-                <h2>Đặt Xe Ngay</h2>
-                <form id="taxiBookingForm">
+        <section class="booking-section" id="dat-xe" aria-labelledby="booking-title">
+            <div class="shell">
+                <div class="booking-grid">
+                <form id="booking-form" class="form-card" action="/Booking/Create" method="post">
                     @Html.AntiForgeryToken()
-
-                    <div class="form-group-custom">
-                        <i class="fa-solid fa-user icon-left"></i>
-                        <input type="text" class="form-control-custom" id="CustomerName" placeholder="Họ và tên" required>
+                    <div class="trap-field" aria-hidden="true"><label for="booking-website">Website</label><input id="booking-website" name="Website" tabindex="-1" autocomplete="off"></div>
+                    <div class="form-heading"><span class="step-number">01</span><div><h2 id="booking-title">Thông tin đặt xe</h2><p>Các ô có dấu * là bắt buộc</p></div></div>
+                    <div class="field-row">
+                        <div class="field"><label for="customer-name">Họ và tên *</label><input id="customer-name" name="CustomerName" autocomplete="name" minlength="2" maxlength="100" required placeholder="Nguyễn Văn A"></div>
+                        <div class="field"><label for="phone-number">Số điện thoại *</label><input id="phone-number" name="PhoneNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="09xx xxx xxx"></div>
                     </div>
-
-                    <div class="form-group-custom">
-                        <i class="fa-solid fa-phone icon-left"></i>
-                        <input type="tel" class="form-control-custom" id="PhoneNumber" placeholder="Số điện thoại (Bắt buộc)" required>
-                    </div>
-
-                    <div class="form-group-custom position-relative">
-                        <i class="fa-solid fa-location-dot icon-left" style="color: #ef4444;"></i>
-                        <input type="text" class="form-control-custom" id="PickupLocation" placeholder="Nhập điểm đón (VD: Sân bay)" autocomplete="off" required>
-                        <div id="pickupAutocomplete" class="autocomplete-items"></div>
-                    </div>
-
-                    <div class="form-group-custom position-relative">
-                        <i class="fa-solid fa-flag-checkered icon-left" style="color: #22c55e;"></i>
-                        <input type="text" class="form-control-custom" id="DropoffLocation" placeholder="Nhập điểm đến (VD: Khách sạn)" autocomplete="off" required>
-                        <div id="dropoffAutocomplete" class="autocomplete-items"></div>
-                    </div>
-                    
-                    <!-- Time Selection Options -->
-                    <label class="mb-2 d-block fw-bold">Thời gian</label>
-                    <div class="time-options-group w-100 d-flex gap-2 mb-3">
-                        <input type="radio" class="btn-check" name="timeOption" id="timeNow" value="now" checked>
-                        <label class="btn btn-outline-warning flex-fill fw-bold py-2" for="timeNow">Đi ngay</label>
-
-                        <input type="radio" class="btn-check" name="timeOption" id="timeScheduled" value="scheduled">
-                        <label class="btn btn-outline-warning flex-fill fw-bold py-2" for="timeScheduled">Hẹn giờ đón</label>
-                    </div>
-
-                    <div class="form-group-custom" id="scheduledTimeGroup" style="display: none;">
-                        <i class="fa-solid fa-clock icon-left"></i>
-                        <input type="datetime-local" class="form-control-custom" id="PickupTime">
-                    </div>
-
-                    <label class="mb-2 d-block fw-bold">Loại Xe</label>
-                    <div class="vehicle-options">
-                        <div class="vehicle-card selected" data-type="4-seater">
-                            <i class="fa-solid fa-car-side fa-3x mb-2" style="color: var(--text-light);"></i>
-                            <span class="d-block fw-bold small mt-2">Xe 4 Chỗ</span>
+                    <div class="field location-field"><label for="pickup-location">Điểm đón *</label><input id="pickup-location" name="PickupLocation" autocomplete="off" minlength="3" maxlength="200" required placeholder="Số nhà, đường, khu vực đón" aria-controls="pickup-suggestions" aria-autocomplete="list"><ul id="pickup-suggestions" class="address-suggestions" role="listbox" hidden></ul></div>
+                    <div class="location-actions"><button type="button" id="use-location">⌖ Dùng vị trí hiện tại</button><button type="button" id="swap-locations">⇅ Hoán đổi điểm đón / đến</button></div>
+                    <p class="location-disclosure">Khi tìm địa chỉ hoặc dùng vị trí hiện tại, thông tin vị trí được gửi tới VietMap để tìm địa điểm và tuyến đường; bản đồ nền tải từ OpenStreetMap.</p>
+                    <p id="location-status" class="location-status" role="status" aria-live="polite"></p>
+                    <div class="field location-field"><label for="dropoff-location">Điểm đến *</label><input id="dropoff-location" name="DropoffLocation" autocomplete="off" minlength="3" maxlength="200" required placeholder="Địa chỉ hoặc địa điểm đến" aria-controls="dropoff-suggestions" aria-autocomplete="list"><ul id="dropoff-suggestions" class="address-suggestions" role="listbox" hidden></ul></div>
+                    <fieldset class="choice-group"><legend>Loại xe *</legend><div class="choices"><label class="choice"><input type="radio" name="ServiceType" value="4-seater" checked><span><strong>Xe 4 chỗ</strong><small>Gọn nhẹ, tiện di chuyển</small></span></label><label class="choice"><input type="radio" name="ServiceType" value="7-seater"><span><strong>Xe 7 chỗ</strong><small>Rộng rãi cho gia đình</small></span></label></div></fieldset>
+                    <fieldset class="choice-group"><legend>Thời gian đón *</legend><div class="choices time-choices"><label class="choice"><input type="radio" name="timeOption" value="now" checked><span><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#clock"/></svg><strong>Đi ngay</strong><small>Liên hệ sớm nhất</small></span></label><label class="choice"><input type="radio" name="timeOption" value="scheduled"><span><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#calendar"/></svg><strong>Hẹn giờ đón</strong><small>Chủ động lịch trình</small></span></label></div></fieldset>
+                    <input id="pickup-time" name="PickupTime" type="hidden">
+                    <section class="schedule-panel" id="pickup-time-wrap" aria-labelledby="pickup-schedule-title" hidden>
+                        <div class="schedule-heading"><strong id="pickup-schedule-title">Bạn muốn được đón lúc nào?</strong><small>Giờ Việt Nam · GMT+7</small></div>
+                        <div class="schedule-shortcuts" aria-label="Chọn nhanh giờ đón"><button type="button" data-pickup-delay="30">Sau 30 phút</button><button type="button" data-pickup-delay="60">Sau 1 giờ</button><button type="button" id="pickup-tomorrow">Ngày mai</button></div>
+                        <div class="schedule-fields">
+                            <div class="field"><label for="pickup-date">Ngày đón</label><input id="pickup-date" type="date" disabled></div>
+                            <fieldset class="schedule-clock"><legend>Giờ đón</legend><div><label class="sr-only" for="pickup-hour">Giờ đón</label><select id="pickup-hour" disabled>@for (var hour = 0; hour < 24; hour++) { <option value="@hour.ToString("00")">@hour.ToString("00")</option> }</select><span aria-hidden="true">:</span><label class="sr-only" for="pickup-minute">Phút đón</label><select id="pickup-minute" disabled>@for (var minute = 0; minute < 60; minute += 5) { <option value="@minute.ToString("00")">@minute.ToString("00")</option> }</select></div></fieldset>
                         </div>
-                        <div class="vehicle-card" data-type="7-seater">
-                            <i class="fa-solid fa-van-shuttle fa-3x mb-2" style="color: var(--text-light);"></i>
-                            <span class="d-block fw-bold small mt-2">Xe 7 Chỗ</span>
+                        <p id="pickup-time-summary" class="schedule-summary" role="status"></p>
+                        <p class="schedule-hint">Đặt trước ít nhất 5 phút, tối đa 30 ngày. Tài xế sẽ gọi xác nhận giờ đón.</p>
+                        <p id="pickup-time-error" class="schedule-error" role="alert" hidden></p>
+                    </section>
+                    <details class="trip-extras"><summary>Tùy chọn chuyến đi</summary><div class="extra-options"><label><input type="checkbox" name="IsRoundTrip"> Khứ hồi</label><label><input type="checkbox" name="IsAirport"> Đón/đến sân bay</label><label><input type="checkbox" name="IsStation"> Đón/đến bến xe</label></div></details>
+                    <input id="return-time" name="ReturnTime" type="hidden">
+                    <section class="schedule-panel" id="return-time-wrap" aria-labelledby="return-schedule-title" hidden>
+                        <div class="schedule-heading"><strong id="return-schedule-title">Giờ về dự kiến</strong><small>Giờ Việt Nam · GMT+7</small></div>
+                        <p class="schedule-hint">Chưa rõ giờ về? Bạn có thể để trống và trao đổi với tài xế.</p>
+                        <button type="button" id="add-return-time" class="schedule-add">+ Chọn giờ về</button>
+                        <div id="return-time-fields" hidden>
+                            <div class="schedule-fields">
+                                <div class="field"><label for="return-date">Ngày về</label><input id="return-date" type="date" disabled></div>
+                                <fieldset class="schedule-clock"><legend>Giờ về</legend><div><label class="sr-only" for="return-hour">Giờ về</label><select id="return-hour" disabled>@for (var hour = 0; hour < 24; hour++) { <option value="@hour.ToString("00")">@hour.ToString("00")</option> }</select><span aria-hidden="true">:</span><label class="sr-only" for="return-minute">Phút về</label><select id="return-minute" disabled>@for (var minute = 0; minute < 60; minute += 5) { <option value="@minute.ToString("00")">@minute.ToString("00")</option> }</select></div></fieldset>
+                            </div>
+                            <p id="return-time-summary" class="schedule-summary" role="status"></p>
+                            <button type="button" id="clear-return-time" class="schedule-clear">Để tài xế xác nhận giờ về</button>
                         </div>
-                        <input type="hidden" id="ServiceType" value="4-seater">
+                        <p id="return-time-error" class="schedule-error" role="alert" hidden></p>
+                    </section>
+                    <p id="round-trip-note" class="round-trip-note" hidden>Khứ hồi gồm lượt đi và lượt về theo chiều ngược lại. Tổng km dự kiến là km lượt đi cộng km lượt về. Thời gian trên bản đồ là thời gian di chuyển lượt đi; giá cuối cùng sẽ được tài xế xác nhận.</p>
+                    <p class="privacy-note">Thông tin bạn gửi dùng để xử lý chuyến xe và chuyển đến chủ xe, tài xế đang nhận đơn qua Telegram. <a href="/Booking/Privacy" target="_blank" rel="noopener noreferrer">Xem lưu ý bảo mật</a>.</p>
+                    <button class="button button-primary submit-button" type="submit">Gửi yêu cầu đặt xe <span aria-hidden="true">→</span></button>
+                    <p id="booking-result" class="form-result" role="status" aria-live="polite"></p>
+                    <div id="booking-confirmation" class="confirmation-panel" hidden>
+                        <strong>Telexi đã nhận yêu cầu của bạn.</strong>
+                        <p id="confirmation-details"></p>
+                        <div id="confirmation-trip" class="confirmation-trip" hidden>
+                            <strong>Thông tin chuyến khứ hồi</strong>
+                            <dl>
+                                <div><dt>Lượt đi</dt><dd id="confirmation-outbound"></dd></div>
+                                <div><dt>Lượt về</dt><dd id="confirmation-return"></dd></div>
+                                <div><dt>Giờ về dự kiến</dt><dd id="confirmation-return-time"></dd></div>
+                                <div><dt>Tổng km dự kiến</dt><dd><strong id="confirmation-total-distance"></strong><small id="confirmation-distance-breakdown"></small></dd></div>
+                            </dl>
+                            <p>Tài xế sẽ gọi để xác nhận giờ về và giá.</p>
+                        </div>
+                        <p id="driver-status" class="booking-driver-status" role="status" aria-live="polite">Đang chờ tài xế nhận cuốc.</p>
+                        <div id="driver-verification" class="driver-verification" hidden>
+                            <strong>Kiểm tra người gọi trước khi lên xe</strong>
+                            <div class="verified-numbers"><span><span id="driver-phone-label">Số tài xế: </span><a id="driver-phone" href="#"></a></span><span>Hotline Telexi: <a href="tel:@phone">@phone</a></span></div>
+                            <p>Nếu số khác tự nhận cuốc, hãy gọi hotline để xác minh mã đơn và biển số xe trước khi lên xe hoặc thanh toán.</p>
+                        </div>
+                        <div class="confirmation-actions"><a href="tel:@phone" class="button button-outline">Cần gấp? Gọi ngay @phone</a><button type="button" id="cancel-booking" class="button booking-cancel-button" hidden>Hủy yêu cầu</button></div>
+                        <p id="cancel-booking-result" class="booking-cancel-result" role="status" aria-live="polite"></p>
                     </div>
-
-                    <div class="price-display" id="priceDisplay">
-                        <div class="text-light small">Khoảng cách dự kiến: <span id="distanceKm">0</span> km</div>
-                        <div class="price-amount" id="estimatedPrice">0 VNĐ</div>
-                    </div>
-                    
-                    <div class="alert alert-info text-center mt-3" id="freeTextWarning" style="display: none; background: rgba(14, 165, 233, 0.1); border-color: rgba(14, 165, 233, 0.3); color: #38bdf8;">
-                        Giá cước sẽ được tính theo đồng hồ hoặc thỏa thuận với tài xế.
-                    </div>
-
-                    <button type="submit" class="btn-submit" id="btnSubmit">
-                        <i class="fa-solid fa-taxi"></i> Đặt Xe
-                    </button>
                 </form>
+                <div class="booking-side">
+                <aside class="map-panel" aria-labelledby="map-title">
+                    <div class="map-panel-header"><div><span class="eyebrow">XEM TRƯỚC TUYẾN ĐƯỜNG</span><h3 id="map-title">Bản đồ chuyến đi</h3></div><button type="button" id="expand-map" aria-expanded="false">Mở rộng</button></div>
+                    <div class="map-content"><div class="map-visual">
+                    <div id="map-canvas" class="map-canvas" role="application" aria-label="Bản đồ tương tác: chạm để đặt điểm, kéo ghim để chỉnh" tabindex="0">
+                        <div id="map-tiles" class="map-tiles"></div>
+                        <svg id="map-route" class="map-route" aria-hidden="true"></svg>
+                        <button type="button" id="enable-map" class="map-enable">Bật bản đồ<small>Địa chỉ và tọa độ sẽ gửi tới VietMap; vùng bản đồ tải từ OpenStreetMap.</small></button>
+                        <button type="button" id="pickup-marker" class="map-marker pickup-marker" title="Kéo để đổi điểm đón" aria-label="Điểm đón" hidden>Đ</button>
+                        <button type="button" id="dropoff-marker" class="map-marker dropoff-marker" title="Kéo để đổi điểm đến" aria-label="Điểm đến" hidden>Đến</button>
+                        <div class="map-zoom"><button type="button" id="zoom-in" aria-label="Phóng to bản đồ">+</button><button type="button" id="zoom-out" aria-label="Thu nhỏ bản đồ">−</button></div>
+                        <a class="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+                    </div>
+                    <p id="map-status" class="map-status" role="status" aria-live="polite">Gõ địa chỉ hoặc chạm bản đồ để chọn điểm.</p>
+                    </div><div class="estimate-panel"><h4>Thông tin ước tính</h4>
+                    <div class="trip-summary"><div><span id="route-distance-label">Quãng đường lượt đi</span><strong id="route-distance">—</strong><small id="route-distance-breakdown" hidden></small></div><div><span>Thời gian lượt đi</span><strong id="route-duration">—</strong></div></div>
+                    <div class="estimate-card"><span>Giá ước tính</span><strong id="route-estimate">Liên hệ để báo giá</strong><small>Giá cuối cùng và phí cầu đường nếu có sẽ được chốt với tài xế qua điện thoại trước chuyến đi.</small></div></div></div>
+                    <p class="map-fallback">Bản đồ gặp lỗi? Bạn vẫn có thể gõ địa chỉ và gửi yêu cầu bình thường.</p>
+                </aside>
+                <section class="booking-steps" id="quy-trinh" aria-labelledby="steps-title">
+                    <span class="eyebrow">QUY TRÌNH ĐẶT XE</span>
+                    <h2 id="steps-title">Chỉ 4 bước đơn giản</h2>
+                    <div class="steps">
+                        <article><div class="step-visual"><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#clipboard"/></svg><span>1</span></div><h3>Đặt xe trên website</h3><p>Nhập điểm đón, điểm đến và gửi yêu cầu.</p></article>
+                        <article><div class="step-visual"><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#telegram"/></svg><span>2</span></div><h3>Tài xế nhận đơn qua Telegram</h3><p>Yêu cầu được gửi đến tài xế phù hợp đang sẵn sàng.</p></article>
+                        <article><div class="step-visual"><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#phone"/></svg><span>3</span></div><h3>Xác nhận và chốt giá</h3><p>Tài xế liên hệ, thống nhất giá trước chuyến đi.</p></article>
+                        <article><div class="step-visual"><svg class="ui-icon" aria-hidden="true"><use href="/images/ui-icons.svg#car"/></svg><span>4</span></div><h3>Lên xe và di chuyển</h3><p>Tài xế đến điểm hẹn để đón bạn.</p></article>
+                    </div>
+                </section>
+                </div>
+                </div>
             </div>
+        </section>
 
-        </div>
-
-        <!-- Map & Trust Column -->
-        <div class="col-lg-7">
-            <div class="map-container">
-                <div id="map"></div>
-            </div>
-
-        </div>
-    </div>
-</div>
-
-<!-- Floating Contact Widget -->
-<div class="floating-widget">
-    <a href="tel:@Configuration["SiteSettings:PhoneNumber"]" class="floating-btn btn-call" title="Gọi điện">
-        <i class="fa-solid fa-phone"></i>
-    </a>
-    <a href="@Configuration["SiteSettings:ZaloLink"]" target="_blank" class="floating-btn btn-zalo" title="Zalo">
-        Zalo
-    </a>
-    <a href="@Configuration["SiteSettings:MessengerLink"]" target="_blank" class="floating-btn btn-messenger" title="Messenger">
-        <i class="fa-brands fa-facebook-messenger"></i>
-    </a>
-    <button type="button" class="floating-btn btn-message" title="Để lại lời nhắn" data-bs-toggle="modal" data-bs-target="#contactModal">
-        <i class="fa-solid fa-comment-dots"></i>
-    </button>
-</div>
-
-<!-- Contact Modal -->
-<div class="modal fade" id="contactModal" tabindex="-1" aria-labelledby="contactModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content text-dark" style="background: var(--dark-bg); color: var(--text-light) !important; border: 1px solid var(--glass-border);">
-      <div class="modal-header border-0">
-        <h5 class="modal-title text-light" id="contactModalLabel">Để lại lời nhắn</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <form id="contactMessageForm">
-            @Html.AntiForgeryToken()
-            <div class="mb-3">
-                <label for="contactName" class="form-label text-light">Họ tên</label>
-                <input type="text" class="form-control" id="contactName" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255, 255, 255, 0.1);">
-            </div>
-            <div class="mb-3">
-                <label for="contactPhone" class="form-label text-light">Số điện thoại</label>
-                <input type="tel" class="form-control" id="contactPhone" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255, 255, 255, 0.1);">
-            </div>
-            <div class="mb-3">
-                <label for="contactText" class="form-label text-light">Lời nhắn</label>
-                <textarea class="form-control" id="contactText" rows="3" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255, 255, 255, 0.1);"></textarea>
-            </div>
-            <div class="d-grid">
-                <button type="submit" class="btn btn-warning fw-bold" id="btnSubmitContact">Gửi tin nhắn</button>
-            </div>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-<script>
-    const VIETMAP_API_KEY = '@Configuration["SiteSettings:VietmapApiKey"]';
-
-    function escapeHtml(unsafe) {
-        return (unsafe || '').toString()
-             .replace(/&/g, "&amp;")
-             .replace(/</g, "&lt;")
-             .replace(/>/g, "&gt;")
-             .replace(/"/g, "&quot;")
-             .replace(/'/g, "&#039;");
-    }
-
-    function decodePolyline(encoded) {
-        let points = [];
-        let index = 0, len = encoded.length;
-        let lat = 0, lng = 0;
-        while (index < len) {
-            let b, shift = 0, result = 0;
-            do {
-                b = encoded.charCodeAt(index++) - 63;
-                result |= (b & 0x1f) << shift;
-                shift += 5;
-            } while (b >= 0x20);
-            let dlat = ((result & 1) ? ~(result >> 1) : (result >> 1));
-            lat += dlat;
-            shift = 0;
-            result = 0;
-            do {
-                b = encoded.charCodeAt(index++) - 63;
-                result |= (b & 0x1f) << shift;
-                shift += 5;
-            } while (b >= 0x20);
-            let dlng = ((result & 1) ? ~(result >> 1) : (result >> 1));
-            lng += dlng;
-            points.push([lat / 1E5, lng / 1E5]);
-        }
-        return points;
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-        // --- Time Options Toggle ---
-        const timeOptionRadios = document.querySelectorAll('input[name="timeOption"]');
-        const scheduledTimeGroup = document.getElementById('scheduledTimeGroup');
-        const pickupTimeInput = document.getElementById('PickupTime');
-
-        timeOptionRadios.forEach(radio => {
-            radio.addEventListener('change', function() {
-                if (this.value === 'scheduled') {
-                    scheduledTimeGroup.style.display = 'block';
-                    pickupTimeInput.setAttribute('required', 'required');
-                } else {
-                    scheduledTimeGroup.style.display = 'none';
-                    pickupTimeInput.removeAttribute('required');
-                    pickupTimeInput.value = '';
-                }
-            });
-        });
-
-        // --- Vehicle Selection ---
-        const vehicleCards = document.querySelectorAll('.vehicle-card');
-        const serviceTypeInput = document.getElementById('ServiceType');
-        
-        vehicleCards.forEach(card => {
-            card.addEventListener('click', function() {
-                vehicleCards.forEach(c => c.classList.remove('selected'));
-                this.classList.add('selected');
-                serviceTypeInput.value = this.getAttribute('data-type');
-            });
-        });
-
-        // --- Map Initialization ---
-        // Default Map Center: Quang Ngai (15.1205, 108.7923)
-        const map = L.map('map').setView([15.1205, 108.7923], 13);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors'
-        }).addTo(map);
-
-        let routeLayer = null;
-        let waypoints = {
-            pickup: null,
-            dropoff: null
-        };
-        let currentDistanceKm = 0;
-        let currentPrice = 0;
-
-        async function updateRoute() {
-            const pickupInputVal = document.getElementById('PickupLocation').value.trim();
-            const dropoffInputVal = document.getElementById('DropoffLocation').value.trim();
-
-            if (waypoints.pickup && waypoints.dropoff) {
-                if (routeLayer) {
-                    map.removeLayer(routeLayer);
-                    routeLayer = null;
-                }
-
-                if (!VIETMAP_API_KEY) {
-                    console.warn("Vietmap API Key is missing. Routing will not work.");
-                    return;
-                }
-
-                const routeUrl = `https://maps.vietmap.vn/api/route?api-version=1.1&apikey=${VIETMAP_API_KEY}&vehicle=car&point=${waypoints.pickup.lat},${waypoints.pickup.lon}&point=${waypoints.dropoff.lat},${waypoints.dropoff.lon}`;
-                
-                try {
-                    const response = await fetch(routeUrl);
-                    const data = await response.json();
-                    
-                    if (data && data.paths && data.paths.length > 0) {
-                        const path = data.paths[0];
-                        currentDistanceKm = (path.distance / 1000).toFixed(2);
-                        currentPrice = Math.round(currentDistanceKm * 20000);
-                        
-                        document.getElementById('distanceKm').innerText = currentDistanceKm;
-                        document.getElementById('estimatedPrice').innerText = new Intl.NumberFormat('vi-VN').format(currentPrice) + ' VNĐ';
-                        document.getElementById('priceDisplay').classList.add('active');
-                        document.getElementById('freeTextWarning').style.display = 'none';
-
-                        // Decode polyline and draw
-                        const points = decodePolyline(path.points);
-                        routeLayer = L.polyline(points, {color: '#ff9f1c', opacity: 0.8, weight: 6}).addTo(map);
-                        map.fitBounds(routeLayer.getBounds());
-                    }
-                } catch (error) {
-                    console.error('Lỗi khi tải tuyến đường:', error);
-                }
-            } else {
-                if (routeLayer) {
-                    map.removeLayer(routeLayer);
-                    routeLayer = null;
-                }
-                currentDistanceKm = 0;
-                currentPrice = 0;
-                document.getElementById('priceDisplay').classList.remove('active');
-                
-                if (pickupInputVal && dropoffInputVal && (!waypoints.pickup || !waypoints.dropoff)) {
-                    document.getElementById('freeTextWarning').style.display = 'block';
-                } else {
-                    document.getElementById('freeTextWarning').style.display = 'none';
-                }
-            }
-        }
-
-        // --- Autocomplete (Address Suggestion) with Debounce ---
-        function debounce(func, delay) {
-            let timeoutId;
-            return function (...args) {
-                clearTimeout(timeoutId);
-                timeoutId = setTimeout(() => {
-                    func.apply(this, args);
-                }, delay);
-            };
-        }
-
-        const fetchAddresses = debounce(async (query, containerId, pointType) => {
-            const container = document.getElementById(containerId);
-            container.innerHTML = '';
-            
-            if (!query) return;
-
-            if (!VIETMAP_API_KEY) {
-                console.warn("Vietmap API Key is missing. Autocomplete will not work.");
-                return;
-            }
-
-            const url = `https://maps.vietmap.vn/api/autocomplete/v3?apikey=${VIETMAP_API_KEY}&text=${encodeURIComponent(query)}`;
-            
-            try {
-                const response = await fetch(url);
-                const data = await response.json();
-                
-                // Vietmap typically returns data inside a 'data' array or directly as array
-                const results = Array.isArray(data) ? data : (data.data || []);
-
-                results.slice(0, 5).forEach(item => {
-                    const div = document.createElement('div');
-                    const displayName = item.display || item.name || item.address || "Địa điểm không rõ";
-                    div.innerHTML = displayName;
-                    div.addEventListener('click', async function() {
-                        document.getElementById(pointType === 'pickup' ? 'PickupLocation' : 'DropoffLocation').value = displayName;
-                        container.innerHTML = '';
-                        
-                        if (item.lat && item.lng) {
-                            waypoints[pointType] = { lat: item.lat, lon: item.lng };
-                            updateRoute();
-                        } else if (item.ref_id) {
-                            const placeUrl = `https://maps.vietmap.vn/api/place/v3?apikey=${VIETMAP_API_KEY}&refid=${item.ref_id}`;
-                            try {
-                                const placeRes = await fetch(placeUrl);
-                                const placeData = await placeRes.json();
-                                if (placeData && placeData.lat && placeData.lng) {
-                                    waypoints[pointType] = { lat: placeData.lat, lon: placeData.lng };
-                                    updateRoute();
+        <section class="pricing-section" id="bang-gia" aria-labelledby="pricing-title">
+            <div class="shell">
+                <span class="eyebrow">RÕ RÀNG TRƯỚC KHI ĐI</span>
+                <h2 id="pricing-title">Bảng giá dịch vụ</h2>
+                <p class="pricing-notice">@pricing.Notice</p>
+                <div class="pricing-grid">
+                    @foreach (var vehicle in pricing.Vehicles.Values)
+                    {
+                        <article class="pricing-card">
+                            <h3>@vehicle.Label</h3>
+                            <dl>
+                                <div><dt>Giá mở cửa</dt><dd>@Fare(vehicle.OpeningFare) @if (vehicle.OpeningKm.HasValue) { <small>/ @vehicle.OpeningKm.Value.ToString("0.##", vi) km đầu</small> }</dd></div>
+                                <div><dt>Giá tối thiểu</dt><dd>@Fare(vehicle.MinimumFare)</dd></div>
+                                @if (vehicle.Tiers.Count == 0)
+                                {
+                                    <div><dt>Đơn giá theo km</dt><dd>Đang cập nhật</dd></div>
                                 }
-                            } catch (err) { console.error('Error fetching place details', err); }
+                                else
+                                {
+                                    @foreach (var tier in vehicle.Tiers)
+                                    {
+                                        <div><dt>@(tier.UpToKm.HasValue ? $"Đến {tier.UpToKm.Value.ToString("0.##", vi)} km" : "Các km tiếp theo")</dt><dd>@Fare(tier.RatePerKm) / km</dd></div>
+                                    }
+                                }
+                                <div><dt>Phụ phí đêm</dt><dd>@Fare(vehicle.NightFee)</dd></div>
+                                <div><dt>Khứ hồi</dt><dd>@(vehicle.RoundTripPercent.HasValue ? "+" + vehicle.RoundTripPercent.Value.ToString("0.##", vi) + "% giá lượt đi" : "Đang cập nhật")</dd></div>
+                            </dl>
+                        </article>
+                    }
+                </div>
+                <h3 class="route-price-title">Tuyến đi phổ biến</h3>
+                @if (pricing.FixedRoutes.Count == 0)
+                {
+                    <p>Giá tuyến cố định đang cập nhật. Bạn cứ gửi điểm đón và điểm đến, chúng tôi sẽ báo giá trước chuyến đi.</p>
+                }
+                else
+                {
+                    <div class="fixed-routes">
+                        @foreach (var route in pricing.FixedRoutes)
+                        {
+                            <div><span>@route.Label · @route.ServiceType</span><strong>@Fare(route.Fare)</strong></div>
                         }
-                    });
-                    container.appendChild(div);
-                });
-            } catch (error) {
-                console.error('Lỗi khi tải địa chỉ:', error);
-            }
-        }, 500);
-
-        const pickupInput = document.getElementById('PickupLocation');
-        const dropoffInput = document.getElementById('DropoffLocation');
-
-        pickupInput.addEventListener('input', function() {
-            waypoints.pickup = null;
-            updateRoute();
-            fetchAddresses(this.value, 'pickupAutocomplete', 'pickup');
-        });
-
-        dropoffInput.addEventListener('input', function() {
-            waypoints.dropoff = null;
-            updateRoute();
-            fetchAddresses(this.value, 'dropoffAutocomplete', 'dropoff');
-        });
-
-        // Close dropdowns when clicking outside
-        document.addEventListener('click', function (e) {
-            if (e.target !== pickupInput) {
-                document.getElementById('pickupAutocomplete').innerHTML = '';
-            }
-            if (e.target !== dropoffInput) {
-                document.getElementById('dropoffAutocomplete').innerHTML = '';
-            }
-        });
-
-        // --- Form Submission ---
-        document.getElementById('taxiBookingForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-
-            // Strict validation removed to allow free-text input.
-
-            const isScheduled = document.querySelector('input[name="timeOption"]:checked').value === 'scheduled';
-            const pickupTimeVal = document.getElementById('PickupTime').value;
-
-            if (isScheduled && !pickupTimeVal) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Thiếu Thời Gian',
-                    text: 'Vui lòng chọn thời gian đón.',
-                    background: '#1e293b',
-                    color: '#fff'
-                });
-                return;
-            }
-
-            const btnSubmit = document.getElementById('btnSubmit');
-            btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
-            btnSubmit.disabled = true;
-
-            const payload = {
-                CustomerName: document.getElementById('CustomerName').value,
-                PhoneNumber: document.getElementById('PhoneNumber').value,
-                PickupLocation: document.getElementById('PickupLocation').value,
-                DropoffLocation: document.getElementById('DropoffLocation').value,
-                DistanceKm: parseFloat(currentDistanceKm),
-                EstimatedPrice: currentPrice,
-                ServiceType: document.getElementById('ServiceType').value,
-                IsScheduled: isScheduled,
-                PickupTime: isScheduled ? pickupTimeVal : null
-            };
-
-            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
-
-            fetch('/Booking/Create', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': token
-                },
-                body: JSON.stringify(payload)
-            })
-            .then(response => response.json())
-            .then(data => {
-                btnSubmit.innerHTML = '<i class="fa-solid fa-taxi"></i> Đặt Xe';
-                btnSubmit.disabled = false;
-
-                if(data.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Đặt Xe Thành Công!',
-                        html: `Mã chuyến đi của bạn là <b>#${data.bookingCode}</b>.<br>Chúng tôi sẽ liên hệ qua số <b>${escapeHtml(data.phoneNumber)}</b> trong giây lát.`,
-                        background: '#1e293b',
-                        color: '#fff',
-                        confirmButtonColor: '#ff9f1c'
-                    }).then(() => {
-                        window.location.reload();
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Lỗi...',
-                        text: data.message || 'Đã có lỗi xảy ra!',
-                        background: '#1e293b',
-                        color: '#fff'
-                    });
+                    </div>
                 }
-            })
-            .catch(error => {
-                btnSubmit.innerHTML = '<i class="fa-solid fa-taxi"></i> Đặt Xe';
-                btnSubmit.disabled = false;
-                console.error('Error:', error);
-                
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Lỗi...',
-                    text: 'Đã có lỗi xảy ra khi đặt xe.',
-                    background: '#1e293b',
-                    color: '#fff'
-                });
-            });
-        });
+                <p class="price-disclaimer">Giá tính theo quãng đường dự kiến và chỉ mang tính tham khảo; chưa gồm phí cầu đường nếu có và có thể thay đổi vào dịp lễ. Giá cuối cùng được thống nhất với tài xế qua điện thoại trước chuyến đi.</p>
+            </div>
+        </section>
 
-        // --- Contact Form Submission ---
-        document.getElementById('contactMessageForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const btnSubmitContact = document.getElementById('btnSubmitContact');
-            btnSubmitContact.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...';
-            btnSubmitContact.disabled = true;
-
-            const payload = {
-                Name: document.getElementById('contactName').value,
-                Phone: document.getElementById('contactPhone').value,
-                Message: document.getElementById('contactText').value
-            };
-
-            const token = document.querySelector('#contactMessageForm input[name="__RequestVerificationToken"]').value;
-
-            fetch('/Booking/SendMessage', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': token
-                },
-                body: JSON.stringify(payload)
-            })
-            .then(response => response.json())
-            .then(data => {
-                btnSubmitContact.innerHTML = 'Gửi tin nhắn';
-                btnSubmitContact.disabled = false;
-
-                if(data.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Thành công!',
-                        text: 'Đã gửi tin nhắn thành công!',
-                        background: '#1e293b',
-                        color: '#fff',
-                        confirmButtonColor: '#ff9f1c'
-                    });
-                    
-                    document.getElementById('contactMessageForm').reset();
-                    const contactModal = bootstrap.Modal.getInstance(document.getElementById('contactModal'));
-                    contactModal.hide();
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Lỗi...',
-                        text: data.message || 'Đã có lỗi xảy ra!',
-                        background: '#1e293b',
-                        color: '#fff'
-                    });
-                }
-            })
-            .catch(error => {
-                btnSubmitContact.innerHTML = 'Gửi tin nhắn';
-                btnSubmitContact.disabled = false;
-                console.error('Error:', error);
-                
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Lỗi...',
-                    text: 'Đã có lỗi xảy ra khi gửi tin nhắn.',
-                    background: '#1e293b',
-                    color: '#fff'
-                });
-            });
-        });
-    });
-</script>
+        <section class="contact-section" id="lien-he" aria-labelledby="contact-title"><div class="shell contact-grid"><div><span class="eyebrow">CHÚNG TÔI Ở ĐÂY</span><h2 id="contact-title">Cần hỏi thêm?</h2><p>Để lại số điện thoại hoặc lời nhắn, chúng tôi sẽ phản hồi sớm.</p><a class="contact-phone" href="tel:@phone">@phone</a><div class="social-links"><a href="@Configuration["SiteSettings:ZaloLink"]" target="_blank" rel="noopener noreferrer">Zalo ↗</a><a href="@Configuration["SiteSettings:MessengerLink"]" target="_blank" rel="noopener noreferrer">Messenger ↗</a></div></div><form id="contact-form" class="contact-card" action="/Booking/SendMessage" method="post">@Html.AntiForgeryToken()<div class="trap-field" aria-hidden="true"><label for="contact-website">Website</label><input id="contact-website" name="Website" tabindex="-1" autocomplete="off"></div><div class="field"><label for="contact-phone">Số điện thoại *</label><input id="contact-phone" name="Phone" type="tel" autocomplete="tel" maxlength="20" required></div><div class="field"><label for="contact-message">Lời nhắn (nếu cần)</label><textarea id="contact-message" name="Message" maxlength="1000" rows="4"></textarea></div><p class="privacy-note">Số điện thoại và lời nhắn chỉ gửi cho chủ xe để liên hệ. <a href="/Booking/Privacy" target="_blank" rel="noopener noreferrer">Xem lưu ý bảo mật</a>.</p><button class="button button-primary submit-button" type="submit">Gửi lời nhắn <span aria-hidden="true">→</span></button><p id="contact-result" class="form-result" role="status" aria-live="polite"></p></form></div></section>
+    </main>
+    <footer class="site-footer" id="bao-mat"><div class="shell footer-inner"><div><strong class="footer-wordmark">Telexi</strong><p>Đặt xe tại Quảng Ngãi. Chuyến đi được xác nhận qua điện thoại.</p></div><p>Thông tin đơn được mã hóa khi lưu; chủ xe và tài xế đang nhận đơn được thông báo qua Telegram. <a href="/Booking/Privacy">Xem lưu ý bảo mật</a>. Vui lòng không gửi số thẻ hoặc mật khẩu. <a href="/admin">Quản trị</a>.</p></div><div class="shell footer-bottom">Copyright by ThanhLuu</div></footer>
+    <div class="mobile-booking-bar"><span><small>Giá tham khảo</small><strong id="mobile-estimate">Liên hệ để báo giá</strong></span><button type="button" id="mobile-submit">Gửi yêu cầu</button><div class="quick-actions"><a href="tel:@phone" aria-label="Gọi Telexi">Gọi</a><a href="@Configuration["SiteSettings:ZaloLink"]" target="_blank" rel="noopener noreferrer" aria-label="Mở Zalo của Telexi">Zalo</a></div></div>
+</body>
+</html>

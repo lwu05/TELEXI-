@@ -1,0 +1,207 @@
+@using System.Globalization
+@using Telexi.Services
+@model Telexi.Models.AdminBookingHistoryModel
+@{
+    Layout = null;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var now = DateTimeOffset.UtcNow;
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Lịch sử đơn hàng | Telexi</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="stylesheet" href="/css/fonts.css" asp-append-version="true">
+    <link rel="stylesheet" href="/css/site.css" asp-append-version="true">
+</head>
+<body class="admin-body admin-bookings-page">
+    <header class="site-header"><div class="shell header-inner"><a class="brand" href="/"><img class="brand-icon" src="/images/telexi-mark.svg" width="48" height="48" alt=""><span class="brand-lockup"><strong>TELE<span>XI</span></strong></span></a><form action="/admin/logout" method="post">@Html.AntiForgeryToken()<button class="admin-link" type="submit">Đăng xuất</button></form></div></header>
+    <main class="shell admin-main admin-bookings-main">
+        <div class="admin-heading admin-bookings-heading">
+            <div><span class="eyebrow">QUẢN TRỊ NỘI BỘ</span><h1>Lịch sử đơn hàng</h1><p>Theo dõi khách hàng, lộ trình và tình trạng liên hệ của tài xế.</p></div>
+            <a class="admin-link admin-history-link" href="/admin">← Quản lý tài xế</a>
+        </div>
+        @if (Model.Error is not null) { <p class="admin-alert" role="alert">@Model.Error</p> }
+        else
+        {
+            <section class="admin-booking-stats" aria-label="Thống kê đơn hàng">
+                <div><span>Tổng đơn</span><strong>@Model.Summary.TotalCount.ToString("N0", vi)</strong></div>
+                <div><span>Khứ hồi</span><strong>@Model.Summary.RoundTripCount.ToString("N0", vi)</strong></div>
+                <div><span>Đã nhận</span><strong>@Model.Summary.AcceptedCount.ToString("N0", vi)</strong></div>
+                <div><span>Chưa nhận</span><strong>@Math.Max(0, Model.Summary.TotalCount - Model.Summary.AcceptedCount - Model.CancelledCount).ToString("N0", vi)</strong></div>
+                <div><span>Tổng km dự kiến</span><strong>@Model.Summary.TotalDistanceKm.ToString("#,0.##", vi) <small>km</small></strong><small>Từ @Model.Summary.DistanceCount.ToString("N0", vi) đơn đủ dữ liệu</small></div>
+            </section>
+            <nav class="admin-workflow-summary" aria-label="Lọc nhanh trạng thái">
+                <a class="@(Model.Filter == "attention" ? "selected" : "")" href="@Url.Action("Bookings", new { q = Model.Search, sort = Model.Sort, state = "attention" })">Cần xử lý <strong>@Model.AttentionCount</strong></a>
+                <a class="@(Model.Filter == "ontrip" ? "selected" : "")" href="@Url.Action("Bookings", new { q = Model.Search, sort = Model.Sort, state = "ontrip" })">Đang chở khách <strong>@Model.OnTripCount</strong></a>
+                <a class="@(Model.Filter == "completed" ? "selected" : "")" href="@Url.Action("Bookings", new { q = Model.Search, sort = Model.Sort, state = "completed" })">Hoàn tất <strong>@Model.CompletedCount</strong></a>
+                <a class="@(Model.Filter == "cancelled" ? "selected" : "")" href="@Url.Action("Bookings", new { q = Model.Search, sort = Model.Sort, state = "cancelled" })">Đã hủy <strong>@Model.CancelledCount</strong></a>
+            </nav>
+            <p class="admin-history-note">“Đã nhận” chưa xác nhận chuyến hoàn tất. Mốc gọi khách do tài xế tự báo; cảnh báo xuất hiện khi quá 5 phút chưa có xe hoặc chưa báo gọi.</p>
+            <form class="admin-booking-filters" action="/admin/bookings" method="get" role="search">
+                <div class="admin-filter-search"><label for="booking-search">Tìm đơn hàng</label><input id="booking-search" name="q" type="search" maxlength="100" value="@Model.Search" placeholder="Mã đơn, tên, SĐT, địa chỉ, tài xế, biển số…"></div>
+                <div class="admin-filter-sort"><label for="booking-sort">Sắp xếp</label><select id="booking-sort" name="sort"><option value="newest" selected="@(Model.Sort == "newest")">Mới nhất trước</option><option value="oldest" selected="@(Model.Sort == "oldest")">Cũ nhất trước</option></select></div>
+                <div class="admin-filter-sort"><label for="booking-state">Trạng thái</label><select id="booking-state" name="state"><option value="all" selected="@(Model.Filter == "all")">Tất cả trạng thái</option><option value="attention" selected="@(Model.Filter == "attention")">Cần xử lý</option><option value="waiting" selected="@(Model.Filter == "waiting")">Chưa có tài xế</option><option value="uncontacted" selected="@(Model.Filter == "uncontacted")">Chưa báo gọi khách</option><option value="reassigning" selected="@(Model.Filter == "reassigning")">Đang giao lại</option><option value="ontrip" selected="@(Model.Filter == "ontrip")">Đang chở khách</option><option value="completed" selected="@(Model.Filter == "completed")">Hoàn tất</option><option value="cancelled" selected="@(Model.Filter == "cancelled")">Đã hủy</option></select></div>
+                <button class="admin-link" type="submit">Áp dụng</button>
+                @if (Model.Search.Length > 0 || Model.Sort != "newest" || Model.Filter != "all") { <a class="admin-filter-clear" href="/admin/bookings">Xóa lọc</a> }
+            </form>
+            <div class="admin-history-meta"><p class="admin-filter-count" role="status"><strong>@Model.MatchingCount.ToString("N0", vi)</strong> đơn @(Model.Search.Length > 0 ? "phù hợp" : "trong lịch sử") <span>· Trang @Model.Page</span></p><span class="admin-history-order">@(Model.Sort == "oldest" ? "Cũ nhất trước" : "Mới nhất trước")</span></div>
+            @if (Model.Orders.Count == 0) { <section class="admin-card"><p>@(Model.MatchingCount == 0 && (Model.Search.Length > 0 || Model.Filter != "all") ? "Không tìm thấy đơn phù hợp. Hãy thử bộ lọc khác." : Model.MatchingCount == 0 ? "Chưa có đơn đặt xe." : "Không còn đơn ở trang này.")</p>@if (Model.Page > 1) { <a class="admin-link" href="@Url.Action("Bookings", "Admin", new { page = Model.Page - 1, q = Model.Search, sort = Model.Sort, state = Model.Filter })">← Trang trước</a> }</section> }
+            else
+            {
+                <div class="admin-card admin-booking-table-card">
+                    <div class="admin-booking-table-wrap" role="region" aria-label="Bảng lịch sử đơn hàng" tabindex="0">
+                        <table class="admin-booking-table" aria-label="Lịch sử đơn hàng">
+                            <thead><tr><th scope="col">Mã đơn / Thời gian</th><th scope="col">Khách hàng</th><th scope="col">Lộ trình</th><th scope="col">Hành trình / km</th><th scope="col">Tài xế nhận cuốc</th><th scope="col">Trạng thái</th></tr></thead>
+                            <tbody>
+                            @foreach (var row in Model.Orders)
+                            {
+                                var localCreated = row.Booking.CreatedAt.ToOffset(TimeSpan.FromHours(7));
+                                var tripState = BookingWorkflowRules.State(row.Dispatch);
+                                var overdue = tripState is "waiting" or "assigned" && row.Driver?.ContactedAt is null && row.Dispatch is { } dispatch
+                                    && dispatch.WaitingSince >= now.AddHours(-24)
+                                    && dispatch.WaitingSince <= now.AddMinutes(-5);
+                                var reassigning = row.Driver is null && row.Dispatch?.PreviousAssignments.Count > 0;
+                                <tr>
+                                    <td data-label="Mã đơn" class="admin-order-id"><div class="admin-booking-cell">
+                                        @if (row.Booking.Code.Length > 16)
+                                        {
+                                            <details class="admin-code-details"><summary title="Xem mã đơn đầy đủ">@(row.Booking.Code[..10])…@(row.Booking.Code[^5..])</summary><code>@row.Booking.Code</code></details>
+                                        }
+                                        else { <strong class="admin-booking-code">@row.Booking.Code</strong> }
+                                        <time datetime="@row.Booking.CreatedAt.ToString("O")">@localCreated.ToString("HH:mm") <span>· @localCreated.ToString("dd/MM/yyyy")</span></time>
+                                    </div></td>
+                                    <td data-label="Khách hàng"><div class="admin-booking-cell"><strong>@row.Booking.CustomerName</strong><a href="tel:@row.Booking.PhoneNumber">@row.Booking.PhoneNumber</a></div></td>
+                                    <td data-label="Lộ trình" class="admin-route-cell">
+                                        <div class="admin-route">
+                                            <div class="admin-route-stop"><span class="admin-route-label">Đón</span><span>@row.Booking.PickupLocation</span></div>
+                                            <div class="admin-route-stop"><span class="admin-route-label destination">Đến</span><span>@row.Booking.DropoffLocation</span></div>
+                                        </div>
+                                        @if (row.Booking.IsRoundTrip)
+                                        {
+                                            <details class="admin-return-details">
+                                                <summary>Chiều về · @(row.Booking.ReturnTime?.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy") ?? "Chưa hẹn giờ")</summary>
+                                                <span>@row.Booking.DropoffLocation → @row.Booking.PickupLocation</span>
+                                            </details>
+                                        }
+                                    </td>
+                                    <td data-label="Hành trình / km" class="admin-booking-km">
+                                        <span class="admin-trip-badge @(row.Booking.IsRoundTrip ? "" : "one-way")">@(row.Booking.IsRoundTrip ? "Khứ hồi" : "Một chiều")</span>
+                                        <small class="admin-trip-time">Khách đặt @(row.Booking.ServiceType == "7-seater" ? "7 chỗ" : "4 chỗ")</small>
+                                        @if (tripState == "waiting" && row.Booking.ServiceType == "4-seater" && row.Dispatch?.FourSeatPriorityUntil is { } priorityUntil)
+                                        {
+                                            <small class="admin-trip-time">@(priorityUntil > now ? "Ưu tiên xe 4 chỗ" : "Mở cho xe 4 / 7 chỗ")</small>
+                                        }
+                                        @if (row.Booking.TotalDistanceKm is { } totalKm)
+                                        {
+                                            <div class="admin-distance"><strong class="admin-distance-total">@totalKm.ToString("#,0.##", vi) km</strong>
+                                                @if (row.Booking.IsRoundTrip)
+                                                {
+                                                    <div class="admin-distance-parts"><span>Đi <b>@row.Booking.DistanceKm!.Value.ToString("#,0.##", vi) km</b></span><span>Về <b>@row.Booking.ReturnDistanceKm!.Value.ToString("#,0.##", vi) km</b></span></div>
+                                                }
+                                            </div>
+                                        }
+                                        else if (row.Booking.IsRoundTrip && row.Booking.DistanceKm is { } outwardKm)
+                                        {
+                                            <div class="admin-distance"><strong>Chưa đủ dữ liệu</strong><div class="admin-distance-parts"><span>Đi <b>@outwardKm.ToString("#,0.##", vi) km</b></span><span>Về <b>chưa có</b></span></div></div>
+                                        }
+                                        else { <span>—</span> }
+                                    </td>
+                                    <td data-label="Tài xế" class="admin-driver-cell">
+                                        <div class="admin-booking-cell">
+                                            @if (row.Driver is null) { <span class="admin-booking-muted">Chưa có tài xế</span> }
+                                            else
+                                            {
+                                                <strong>@row.Driver.Name</strong>
+                                                @if (row.Driver.SeatCount is 4 or 7) { <small>Xe @row.Driver.SeatCount chỗ</small> }
+                                                <span>@row.Driver.VehicleType <span class="admin-booking-muted">·</span> <span class="admin-license-plate">@row.Driver.LicensePlate</span></span>
+                                                @if (row.DriverPhone is not null) { <a href="tel:@row.DriverPhone">@row.DriverPhone</a> }
+                                                <small>Nhận @row.Driver.AcceptedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm · dd/MM/yyyy")</small>
+                                                @if (row.Driver.ReferredByName is not null) { <small>Giới thiệu: <strong>@row.Driver.ReferredByName</strong></small> }
+                                            }
+                                            @if (row.Dispatch?.Referrals?.Count > 0)
+                                            {
+                                                <details class="admin-return-details"><summary>Lịch sử giới thiệu (@row.Dispatch.Referrals.Count)</summary>
+                                                @foreach (var referral in row.Dispatch.Referrals)
+                                                {
+                                                    <span>@referral.SourceName → @referral.TargetName<br>@(referral.AcceptedAt is not null ? "Đã tự nhận" : referral.InvitedAt is not null ? "Đã mời" : "Chưa gửi được lời mời") · @referral.RequestedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")</span>
+                                                }
+                                                </details>
+                                            }
+                                            @if (row.Dispatch?.PreviousAssignments.Count > 0)
+                                            {
+                                                <details class="admin-return-details"><summary>Lần nhận trước (@row.Dispatch.PreviousAssignments.Count)</summary>
+                                                    @foreach (var previous in row.Dispatch.PreviousAssignments)
+                                                    {
+                                                        <span>@previous.Name · @previous.LicensePlate<br>Trả lúc @previous.ReleasedAt?.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")</span>
+                                                    }
+                                                </details>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td data-label="Trạng thái" class="admin-booking-state">
+                                        <div class="admin-booking-cell">
+                                            <span class="admin-order-state @(tripState == "assigned" ? "accepted" : tripState == "waiting" ? reassigning ? "reassigning" : "" : tripState)">@(tripState switch { "cancelled" => "Đã hủy", "completed" => "Hoàn tất", "ontrip" => "Đang chở khách", "assigned" => "Đã nhận", _ => reassigning ? "Đang giao lại" : "Chờ nhận" })</span>
+                                            @if (row.Driver?.CompletedAt is { } completedAt)
+                                            {
+                                                <small>Báo hoàn tất @completedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")</small>
+                                            }
+                                            else if (row.Driver?.PickedUpAt is { } pickedUpAt)
+                                            {
+                                                <small>Báo đón lúc @pickedUpAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</small>
+                                            }
+                                            else if (row.Dispatch?.CancelledAt is { } cancelledAt)
+                                            {
+                                                <small>Khách hủy lúc @cancelledAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy")</small>
+                                            }
+                                            else if (row.Driver?.ContactedAt is { } contactedAt)
+                                            {
+                                                <span class="admin-call-note">Đã báo gọi · @contactedAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</span>
+                                            }
+                                            else if (overdue)
+                                            {
+                                                <span class="admin-dispatch-alert">@(row.Driver is null ? "Chưa có xe" : "Chưa báo gọi")<small>Quá 5 phút</small></span>
+                                            }
+                                            else if (row.Driver is not null) { <small>Chờ báo gọi khách</small> }
+                                            @if (tripState == "assigned" && row.Driver?.ArrivingAt is { } etaAt) { <small>Dự kiến đến @etaAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm")</small> }
+                                            @if (row.Dispatch?.EscalatedAt is not null) { <small class="admin-escalation-note" title="Đã gửi cảnh báo tới quản trị qua Telegram">Đã báo quản trị</small> }
+                                            @if (tripState == "waiting" && !reassigning && row.Dispatch?.InitialNotification is { } delivery)
+                                            {
+                                                @if (delivery.Pending > 0) { <small>Telegram: đang chuyển @delivery.Pending thông báo</small> }
+                                                @if (delivery.NeedsReview > 0)
+                                                {
+                                                    <details class="admin-return-details">
+                                                        <summary>Kiểm tra @delivery.NeedsReview thông báo Telegram</summary>
+                                                        <p>Chưa xác nhận được đã gửi. Kiểm tra với người nhận trước khi gửi lại vì tin trước có thể đã tới.</p>
+                                                        <form action="/admin/bookings/retry-notification" method="post">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="code" value="@row.Booking.Code">
+                                                            <label><input type="checkbox" name="acknowledgeDuplicate" value="true" required> Tôi đã kiểm tra, đồng ý gửi lại dù có thể trùng tin.</label>
+                                                            <button class="admin-link" type="submit">Gửi lại thông báo cần kiểm tra</button>
+                                                        </form>
+                                                    </details>
+                                                }
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <nav class="admin-pagination" aria-label="Trang lịch sử đơn hàng">
+                    @if (Model.Page > 1) { <a class="admin-link" href="@Url.Action("Bookings", "Admin", new { page = Model.Page - 1, q = Model.Search, sort = Model.Sort, state = Model.Filter })">← Trang trước</a> }
+                    <span>Trang @Model.Page</span>
+                    @if (Model.HasMore) { <a class="admin-link" href="@Url.Action("Bookings", "Admin", new { page = Model.Page + 1, q = Model.Search, sort = Model.Sort, state = Model.Filter })">Trang sau →</a> }
+                </nav>
+            }
+            @await Html.PartialAsync("_DriverBookingStatistics", Model.DriverStatistics ?? [])
+        }
+    </main>
+    <footer class="admin-footer">Copyright by ThanhLuu</footer>
+</body>
+</html>
